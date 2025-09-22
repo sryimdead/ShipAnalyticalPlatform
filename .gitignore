@@ -1,4 +1,9 @@
 *.png
 .venv
 __pycache__
+.idea
+*/__pycache__
+cache
+
+
 
