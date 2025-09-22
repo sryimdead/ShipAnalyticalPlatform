@@ -1,0 +1,123 @@
+from dash import Output, Input, State, no_update, html
+from datetime import datetime
+from config import Config
+from services.api_client import ParamsAPIClient
+from services.objects_service import objects_service
+from services.parameter_service import parameter_service
+from utils.regression_utils.step_regression_util import calc_step_regression
+
+
+def register_step_regression_callbacks(app):
+    @app.callback(
+        [Output('regression-object-select', 'options'),
+         Output('regression-object-select', 'value')],
+        Input('url', 'pathname'),
+        State('auth-session-store', 'data')
+    )
+    def load_objects_on_step_regression_page(pathname, auth_data):
+        """Загрузка списка объектов при открытии страницы пошаговой регрессии"""
+        if pathname == '/regression/v0' and auth_data and auth_data.get('session_id'):
+            ships = objects_service.get_ships()
+
+            if ships:
+                options = [
+                    {'label': f"{ship['name']} (ID: {ship['id']})", 'value': ship['id']}
+                    for ship in ships
+                ]
+                return options, None
+
+            return [], None
+
+        return no_update, no_update
+
+    @app.callback(
+        [Output('regression-params-select', 'options'),
+         Output('regression-params-select', 'disabled'),
+         Output('regression-params-select', 'value'),
+         Output('object-loading-spinner', 'children', allow_duplicate=True)],
+        Input('regression-object-select', 'value'),
+        State('auth-session-store', 'data'),
+        prevent_initial_call=True
+    )
+    def load_object_parameters(object_id, auth_data):
+        if not object_id or not auth_data or not auth_data.get('session_id'):
+            return [], True, None, ""
+
+        try:
+            object_client = ParamsAPIClient(f"{Config.BASE_URL}{Config.PARAMS_URL.format(object_id=object_id)}")
+            object_client.set_session_id(auth_data['session_id'])
+
+            # Получаем параметры объекта
+            result = object_client.get_object_parameters()
+
+            if result['success']:
+                parameters = result['data']['result'].get('data', {})
+                parameter_service.set_parameters_data(parameters)
+                param_options = [
+                    {'label': f"[ {param['number']} ] {param['name']}", 'value': param['id']}
+                    for param in parameters
+                ]
+
+                # Активируем все элементы управления
+                return param_options, False, None, ""
+            else:
+                error_msg = f"Ошибка загрузки параметров: {result.get('message', 'Неизвестная ошибка')}"
+                return [], True, None, error_msg
+
+        except Exception as e:
+            error_msg = f"Ошибка: {str(e)}"
+            return [], True, None, error_msg
+
+    @app.callback(
+        [Output('params-error-message', 'children', allow_duplicate=True),
+         Output('date-start', 'disabled'),
+         Output('date-step', 'disabled'),
+         Output('periods-slider', 'disabled'),
+         Output('build-step-regression-btn', 'disabled')],
+        Input('regression-params-select', 'value'),
+        prevent_initial_call=True
+    )
+    def validate(selected_params):
+        if not selected_params or len(selected_params) != 2:
+            error_message = html.Span(
+                "⚠️ Выберите ровно 2 параметра",
+                style={'fontWeight': 'bold'}
+            )
+            return error_message, True, True, True, True
+
+        success_message = html.Span(
+            f"✅ Выбрано 2 параметра",
+            style={'color': 'green', 'fontWeight': 'bold'}
+        )
+        return success_message, False, False, False, False
+
+    @app.callback(
+        Output('periods-value', 'children'),
+        Input('periods-slider', 'value')
+    )
+    def update_periods_value(periods_value):
+        return f"Выбрано периодов: {periods_value}"
+
+    @app.callback(
+         Output('step-regression-results', 'children'),
+        Input('build-step-regression-btn', 'n_clicks'),
+        [State('regression-object-select', 'value'),
+         State("regression-params-select", "value"),
+         State("date-start", 'date'),
+         State("date-step", 'value'),
+         State('periods-slider', 'value'),
+         State('auth-session-store', 'data')]
+    )
+    def calculate_step_regression(n_clicks, object_id, selected_params, dt_start, dt_step, periods, auth_data):
+        if n_clicks is None or not all([
+            object_id,
+            selected_params,
+            dt_start,
+            dt_step,
+            periods,
+            auth_data
+        ]):
+            return no_update
+        dt_start = datetime.strptime(dt_start, "%Y-%m-%d")
+        result = calc_step_regression(object_id, selected_params, dt_start, dt_step, periods, auth_data)
+        return result

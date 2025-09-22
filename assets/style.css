@@ -1,0 +1,44 @@
+
+.select-multi .Select-control {
+    border-color: #ced4da;
+    border-radius: 0.375rem;
+}
+
+.select-multi .Select-multi-value-wrapper {
+    min-height: 38px;
+}
+
+.select-multi .Select-value {
+    background-color: #e9ecef;
+    border-radius: 0.25rem;
+    margin: 2px;
+}
+
+.DateInput {
+    width: 100%;
+}
+
+.DateInput_input {
+    font-size: 14px;
+    padding: 8px;
+    border-radius: 0.375rem;
+    border: 1px solid #ced4da;
+}
+
+.DateRangePicker {
+    width: 100%;
+}
+
+.DateRangePickerInput {
+    border-radius: 0.375rem;
+}
+
+.CalendarDay__selected, .CalendarDay__selected:active, .CalendarDay__selected:hover {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+
+.DayPickerKeyboardShortcuts_show__bottomRight::before {
+    border-top: 26px solid transparent;
+    border-right: 33px solid #0d6efd;
+}
