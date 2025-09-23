@@ -1,8 +1,13 @@
 # Базовый клиент для работы с API
-from datetime import datetime
-import requests
 import json
-from typing import Dict, Any, Optional
+from datetime import datetime
+from typing import (
+    Any,
+    Dict,
+    Optional,
+)
+
+import requests
 
 
 class APIClient:
@@ -20,7 +25,6 @@ class APIClient:
         """Базовый метод для выполнения запросов"""
         url = f"{self.base_url}{endpoint}"
 
-        # Добавляем session_id в заголовки, если он есть
         headers = kwargs.get('headers', {})
 
         # if self.session_id:

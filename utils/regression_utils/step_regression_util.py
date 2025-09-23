@@ -1,17 +1,17 @@
-from datetime import datetime, timedelta
 from typing import Dict, List
-import pandas as pd
-import numpy as np
-import plotly.graph_objects as go
-from dash import html, dcc
-import dash_bootstrap_components as dbc
-import plotly.express as px
+from datetime import datetime, timedelta
 
-from services.parameter_service import parameter_service
-from utils.base_util import prepare_historical_data
+import numpy as np
+import pandas as pd
+import plotly.express as px
+from dash import dcc, html
+import plotly.graph_objects as go
+import dash_bootstrap_components as dbc
 
 from config import Config
+from utils.base_util import prepare_historical_data
 from services.api_client import ParameterDataAPIClient
+from services.parameter_service import parameter_service
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 

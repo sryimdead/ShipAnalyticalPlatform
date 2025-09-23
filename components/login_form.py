@@ -1,13 +1,14 @@
 # Компонент формы авторизации
-from dash import html, dcc
+from dash import dcc, html
 import dash_bootstrap_components as dbc
+
 
 def create_login_form():
     return dbc.Container([
         dbc.Row([
             dbc.Col([
                 dbc.Card([
-                    dbc.CardHeader("Авторизация", className="text-center h4"),
+                    dbc.CardHeader("Авторизация в DOTS", className="text-center h4"),
                     dbc.CardBody([
                         html.Div(id='login-alert'),
                         dbc.Form([

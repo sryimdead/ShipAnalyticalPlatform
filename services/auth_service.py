@@ -1,7 +1,9 @@
 # Сервис для работы с аутентификацией
-from typing import Dict, Any
-from .api_client import AuthAPIClient
+from typing import Any, Dict
+
 from config import Config
+
+from .api_client import AuthAPIClient
 
 
 class AuthService:

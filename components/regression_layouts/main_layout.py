@@ -1,6 +1,7 @@
 from dash import html
 import dash_bootstrap_components as dbc
 
+
 def create_regression_page():
     return html.Div([
         dbc.NavbarSimple(

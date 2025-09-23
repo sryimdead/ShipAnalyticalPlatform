@@ -1,7 +1,15 @@
 from datetime import datetime
 
-from dash import Output, Input, State, no_update, html, dcc, ALL
 import dash_bootstrap_components as dbc
+from dash import (
+    ALL,
+    Input,
+    State,
+    Output,
+    dcc,
+    html,
+    no_update,
+)
 
 from config import Config
 from services.api_client import ParamsAPIClient

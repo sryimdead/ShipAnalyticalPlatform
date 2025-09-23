@@ -1,12 +1,24 @@
-# Callback для авторизации
-from dash import Input, Output, State, no_update
+from typing import Optional
+
 import dash_bootstrap_components as dbc
+from dash import (
+    Input,
+    State,
+    Output,
+    no_update,
+)
+
 from services.auth_service import AuthService
 
 auth_service = AuthService()
 
 
 def register_auth_callbacks(app):
+    """
+    Регистрация коллбэков для страницы авторизации
+    Args:
+        app: экземпляр приложения
+    """
     @app.callback(
         [Output('login-alert', 'children'),
          Output('auth-session-store', 'data'),
@@ -19,7 +31,17 @@ def register_auth_callbacks(app):
          State('login-password', 'value')],
         prevent_initial_call=True
     )
-    def handle_login(n_clicks, username, password):
+    def handle_login(n_clicks: Optional[int], username: str, password: str):
+        """
+        Авторизация в апи DOTS
+        Args:
+            n_clicks: число нажатий на кнопку войти
+            username: имя пользователя
+            password: пароль
+
+        Returns:
+
+        """
         if n_clicks is None or n_clicks == 0:
             return no_update, no_update, no_update, no_update, no_update, no_update
 

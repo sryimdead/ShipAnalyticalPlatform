@@ -1,16 +1,18 @@
 import numpy as np
-import matplotlib.pyplot as plt
-from sklearn.model_selection import cross_val_score, GridSearchCV
-from sklearn.pipeline import Pipeline
-from sklearn.linear_model import LinearRegression
-from sklearn.preprocessing import PolynomialFeatures
-from sklearn.metrics import make_scorer, r2_score
-from sklearn.base import BaseEstimator, RegressorMixin
-from sklearn.tree import DecisionTreeRegressor
-from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.svm import SVR
-from sklearn.linear_model import Lasso, Ridge
-
+import matplotlib.pyplot as plt
+from sklearn.pipeline import Pipeline
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.metrics import r2_score, make_scorer
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.base import BaseEstimator, RegressorMixin
+from sklearn.model_selection import GridSearchCV, cross_val_score
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
+from sklearn.linear_model import (
+    Lasso,
+    Ridge,
+    LinearRegression,
+)
 
 
 # Функция для оценки модели через кросс-валидацию

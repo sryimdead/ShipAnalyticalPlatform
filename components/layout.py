@@ -1,15 +1,13 @@
 # Основной layout приложения
-from dash import html, dcc
+from dash import dcc, html
 import dash_bootstrap_components as dbc
-
-
 
 
 def create_main_content():
     return html.Div([
         dbc.Navbar(
             dbc.Container([
-                html.A("Мое Приложение", className="navbar-brand", href="/main"),
+                html.A("DOTS - SAP (Ship Analytical Platform)", className="navbar-brand", href="/main"),
                 dbc.NavbarToggler(id="navbar-toggler"),
                 dbc.Collapse(
                     dbc.Nav([
@@ -36,7 +34,7 @@ def create_main_content():
         ),
         dbc.Container([
             html.H1("Главная страница", className="mt-4 text-center"),
-            html.P("Добро пожаловать в систему анализа данных!", className="text-center text-muted mb-5"),
+            html.P("Добро пожаловать в аналитическую платформу DOTS!", className="text-center text-muted mb-5"),
 
             dbc.Row([
                 dbc.Col([

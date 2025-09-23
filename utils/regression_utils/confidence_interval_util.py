@@ -1,13 +1,16 @@
-from config import Config
-from services.api_client import ParameterDataAPIClient
-from services.parameter_service import parameter_service
-from utils.base_util import prepare_historical_data
 import numpy as np
-
-from dash import dcc, html, dash_table
 from scipy import stats
 import plotly.graph_objects as go
+from dash import (
+    dcc,
+    html,
+    dash_table,
+)
 
+from config import Config
+from utils.base_util import prepare_historical_data
+from services.api_client import ParameterDataAPIClient
+from services.parameter_service import parameter_service
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 

@@ -1,13 +1,27 @@
 # Callback для поиска объектов
 import pandas as pd
-from dash import Input, Output, State, no_update, html, dash_table, callback_context
 import dash_bootstrap_components as dbc
-from services.api_client import SearchAPIClient
+from dash import (
+    Input,
+    State,
+    Output,
+    html,
+    no_update,
+    dash_table,
+    callback_context,
+)
+
 from config import Config
+from services.api_client import SearchAPIClient
 from services.objects_service import objects_service
 
 
 def register_search_callbacks(app):
+    """
+    Регистрация коллбэков для поиска доступных объектов в системе
+    Args:
+        app: экземпляр приложения
+    """
     @app.callback(
         [Output('objects-results', 'children'),
          Output('objects-loading', 'children')],
@@ -15,14 +29,17 @@ def register_search_callbacks(app):
         State('global-objects-store', 'data'),
     )
     def handle_objects_display(pathname, objects_data):
-        # Показываем объекты только на странице /objects
+        """
+        Коллбэк для отображения страницы списка объектов
+        Args:
+            pathname: адрес страницы
+            objects_data: данные объектов
+        """
         if pathname == '/objects':
             if objects_data and objects_service.has_data():
-                # Показываем загруженные объекты
                 table = create_objects_table(objects_data)
                 return table, ""
             else:
-                # Если объекты еще не загружены
                 return dbc.Alert("Объекты еще не загружены. Вернитесь на главную страницу.", color="warning"), ""
 
         return no_update, no_update
@@ -34,7 +51,6 @@ def register_search_callbacks(app):
         prevent_initial_call=True
     )
     def load_objects_on_auth(auth_data, existing_objects):
-        # Загружаем объекты один раз при авторизации
         if auth_data and auth_data.get('session_id') and not existing_objects:
             return load_objects_data(auth_data)
 
@@ -46,23 +62,19 @@ def load_objects_data(auth_data):
     if not auth_data or not auth_data.get('session_id'):
         return no_update
 
-    # Если объекты уже загружены в сервис - возвращаем их
     if objects_service.has_data():
         return objects_service.get_all_data()
 
     try:
-        # Создаем клиент для поиска
         search_client = SearchAPIClient(f"{Config.BASE_URL}{Config.SEARCH_URL}")
         search_client.set_session_id(auth_data['session_id'])
 
-        # Выполняем поиск
         result = search_client.search_objects()
 
         if result['success']:
             data = result['data']['result'].get('data', {})
             objects_data = process_objects_data(data)
 
-            # Сохраняем в глобальный сервис
             objects_service.set_objects_data(objects_data)
 
             return objects_data
@@ -90,7 +102,6 @@ def process_objects_data(data):
         ship_id = obj.get('id')
         ship_name = obj.get('name', 'Неизвестное судно')
 
-        # Сохраняем компании
         if company_id not in objects_dict['companies']:
             objects_dict['companies'][company_id] = {
                 'id': company_id,
@@ -98,7 +109,6 @@ def process_objects_data(data):
                 'ships': []
             }
 
-        # Сохраняем корабли
         ship_data = {
             'id': ship_id,
             'name': ship_name,
@@ -108,12 +118,10 @@ def process_objects_data(data):
         }
         objects_dict['ships'][ship_id] = ship_data
 
-        # Группировка по компаниям
         if company_id not in objects_dict['by_company']:
             objects_dict['by_company'][company_id] = []
         objects_dict['by_company'][company_id].append(ship_data)
 
-        # Группировка по кораблям
         objects_dict['by_ship'][ship_id] = ship_data
 
     return objects_dict
@@ -135,8 +143,8 @@ def create_objects_table(objects_data):
 
         rows.append({
             'Компания': f"{company_name} ({company_id})",
-            'Корабли': ', '.join(ship_names),
-            'Количество кораблей': len(ships)
+            'Объекты': ', '.join(ship_names),
+            'Количество': len(ships)
         })
 
     df = pd.DataFrame(rows)
@@ -145,8 +153,8 @@ def create_objects_table(objects_data):
         data=df.to_dict('records'),
         columns=[
             {'name': 'Компания', 'id': 'Компания', 'type': 'text'},
-            {'name': 'Корабли', 'id': 'Корабли', 'type': 'text'},
-            {'name': 'Количество кораблей', 'id': 'Количество кораблей', 'type': 'numeric'}
+            {'name': 'Объекты', 'id': 'Объекты', 'type': 'text'},
+            {'name': 'Количество', 'id': 'Количество', 'type': 'numeric'}
         ],
         style_cell={
             'textAlign': 'left',

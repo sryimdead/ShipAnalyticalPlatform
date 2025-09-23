@@ -1,31 +1,52 @@
 # correlation_callbacks.py
+import threading
+from queue import Queue
+from datetime import datetime
 
 import pandas as pd
-from typing import List, Dict, Any, Optional, Tuple
-from dash import Input, Output, State, no_update, html, callback_context, dcc, dash_table
 import dash_bootstrap_components as dbc
-from datetime import datetime, timedelta
-from services.api_client import ParamsAPIClient, ParameterDataAPIClient
+from dash import (
+    Input,
+    State,
+    Output,
+    html,
+    no_update,
+)
+
 from config import Config
+from utils.base_util import prepare_historical_data
 from services.objects_service import objects_service
 from services.parameter_service import parameter_service
-from utils.correlation_util import calculate_correlation_matrix, generate_correlation_report, \
-    create_correlation_heatmap, create_matrix_display, \
-    create_scatter_tabs, create_results_display
-from utils.base_util import prepare_historical_data
+from services.api_client import ParamsAPIClient, ParameterDataAPIClient
+from utils.correlation_util import (
+    create_scatter_tabs,
+    create_matrix_display,
+    create_results_display,
+    create_correlation_heatmap,
+    generate_correlation_report,
+    calculate_correlation_matrix,
+)
 
 utc_options = [
     {'label': f'UTC {zone}','value': f'{zone * 3600}'} for zone in range(-12, 14)
 ]
 
-progress_data = {
-    'value': 0,
-    'status': '',
-    'display': 'none'
-}
+progress_values_queue = Queue()
+progress_statuses_queue = Queue()
+progress_values_queue.put(0)
+progress_statuses_queue.put("Начало загрузки...")
+global_results = None
+global_matrix = None
+global_plot = None
+global_error = None
 
 
 def register_correlation_callbacks(app):
+    """
+    Регистрация коллбэков для страницы вычисления корреляции
+    Args:
+        app: экземпляр приложения
+    """
     @app.callback(
         [Output('correlation-object-select', 'options'),
          Output('correlation-object-select', 'value')],
@@ -51,7 +72,7 @@ def register_correlation_callbacks(app):
     @app.callback(
         [Output('correlation-params-select', 'options'),
          Output('correlation-params-select', 'disabled'),
-         Output('correlation-params-select', 'value'),
+         Output('correlation-params-select', 'placeholder'),
          Output('date-range-select', 'disabled'),
          Output('correlation-method', 'disabled'),
          Output('object-loading-spinner', 'children', allow_duplicate=True),
@@ -64,7 +85,7 @@ def register_correlation_callbacks(app):
     def load_object_parameters(object_id, auth_data):
         """Загрузка параметров выбранного объекта и настройка дат"""
         if not object_id or not auth_data or not auth_data.get('session_id'):
-            return [], True, None, True, True, "", "", True
+            return [], True, "Сначала выберите объект", True, True, "", "", True
 
         spinner = dbc.Spinner(color="primary", size="sm")
         objects_service.get_object_by_id(object_id)
@@ -83,11 +104,9 @@ def register_correlation_callbacks(app):
                     for param in parameters
                 ]
 
-                # Активируем все элементы управления
-                return param_options, False, None, False, False, "", "", True
-            else:
-                error_msg = f"Ошибка загрузки параметров: {result.get('message', 'Неизвестная ошибка')}"
-                return [], True, None, True, True, error_msg, "", True
+                return param_options, False, None, False, False, spinner, "", True
+            error_msg = f"Ошибка загрузки параметров: {result.get('message', 'Неизвестная ошибка')}"
+            return [], True, None, True, True, error_msg, "", True
 
         except Exception as e:
             error_msg = f"Ошибка: {str(e)}"
@@ -108,10 +127,7 @@ def register_correlation_callbacks(app):
     )
     def validate_inputs(selected_params,  start_date, end_date):
         """Валидация выбранных параметров и дат"""
-        ctx = callback_context
-        trigger_id = ctx.triggered[0]['prop_id'].split('.')[0] if ctx.triggered else None
 
-        # Проверяем параметры
         if selected_params is None or len(selected_params) < 2:
             error_message = html.Span(
                 "⚠️ Выберите минимум 2 параметра для анализа корреляции",
@@ -119,7 +135,6 @@ def register_correlation_callbacks(app):
             )
             return error_message, True, True, True, True, None, []
 
-        # Проверяем даты
         if not start_date or not end_date:
             error_message = html.Span(
                 "⚠️ Выберите интервал дат",
@@ -127,7 +142,6 @@ def register_correlation_callbacks(app):
             )
             return error_message, True, True, True, True, None, []
 
-        # Проверяем, что начальная дата раньше конечной
         try:
             start_dt = datetime.strptime(start_date, '%Y-%m-%d')
             end_dt = datetime.strptime(end_date, '%Y-%m-%d')
@@ -182,56 +196,29 @@ def register_correlation_callbacks(app):
         return no_update
 
     @app.callback(
-        [Output('progress-container', 'style'),
+        [Output('progress-status', 'children'),
          Output('correlation-progress', 'value'),
-         Output('progress-status', 'children')],
-        Input('calculate-correlation-btn', 'n_clicks'),
-        prevent_initial_call=True
+         Output('progress-container', 'style')],
+        [Input('progress-update', 'n_intervals'),
+         Input('calculate-correlation-btn', 'n_clicks')]
     )
-    def start_progress_bar(n_clicks):
-        """Запуск прогресс-бара при начале вычислений"""
-        if n_clicks:
-            # Сбрасываем прогресс
-            progress_data['value'] = 0
-            progress_data['status'] = "Подготовка..."
-            progress_data['display'] = 'block'
+    def update_progress(n_intervals, n_clicks):
+        if progress_values_queue.empty() or progress_statuses_queue.empty() or not n_clicks:
+            return no_update, no_update, no_update
 
-            # Показываем контейнер и запускаем интервал
-            return {'display': 'block'}, 0, "Подготовка..."
-        return {'display': 'none'}, 0, ""
+        progress_value = progress_values_queue.get()
+        progress_status = progress_statuses_queue.get()
 
-    @app.callback(
-        [Output('correlation-progress', 'value', allow_duplicate=True),
-         Output('progress-status', 'children', allow_duplicate=True)],
-        Input('progress-interval', 'n_intervals'),
-        State('calculate-correlation-btn', 'n_clicks'),
-        prevent_initial_call=True
-    )
-    def update_progress_bar(n_clicks):
-        """Плавное обновление прогресс-бара"""
-        if not progress_data['is_running'] or n_clicks is None:
-            return no_update, no_update
+        if progress_value == 100:
+            return '', '', {'display': 'none'}
 
-        # Плавное увеличение прогресса до 90%
-        if progress_data['value'] < 90:
-            progress_data['value'] += 1
-            # Обновляем статус в зависимости от прогресса
-            if progress_data['value'] < 30:
-                progress_data['status'] = "Загрузка данных..."
-            elif progress_data['value'] < 60:
-                progress_data['status'] = "Обработка данных..."
-            elif progress_data['value'] < 90:
-                progress_data['status'] = "Расчет корреляции..."
+        return progress_status, progress_value, {'display': 'block'}
 
-        return progress_data['value'], progress_data['status']
 
     @app.callback(
         [Output('correlation-results', 'children'),
          Output('correlation-matrix', 'children'),
-         Output('correlation-plot', 'children'),
-         Output('progress-container', 'style', allow_duplicate=True),
-         Output('correlation-progress', 'value', allow_duplicate=True),
-         Output('progress-status', 'children', allow_duplicate=True)],
+         Output('correlation-plot', 'children')],
         Input('calculate-correlation-btn', 'n_clicks'),
         [State('correlation-object-select', 'value'),
          State('correlation-params-select', 'value'),
@@ -242,17 +229,13 @@ def register_correlation_callbacks(app):
          State('start-time-select', 'value'),
          State('end-time-select', 'value'),
          State('utc-select', 'value')],
-        prevent_initial_call=True,
-        background=True,
-        running=[
-            (Output("progress-container", "style"), {"display": "block"}, {"display": "none"}),
-            (Output("calculate-correlation-btn", "disabled"), True, False),
-        ]
+        prevent_initial_call=True
     )
     def calculate_correlation(n_clicks, object_id, selected_params,
                               start_date, end_date, method, auth_data, start_time,
                               end_time, utc_input):
         """Основная функция расчета корреляции с прогресс-баром"""
+        global global_error, global_results, global_matrix, global_plot
         if n_clicks is None or not all([
             object_id,
             selected_params,
@@ -261,18 +244,47 @@ def register_correlation_callbacks(app):
             method,
             auth_data
         ]):
-            progress_data['is_running'] = False
             return no_update, no_update, no_update, {'display': 'none'}, 0, ""
 
         if len(selected_params) < 2:
-            progress_data['is_running'] = False
             error = dbc.Alert("Ошибка: необходимо выбрать минимум 2 параметра", color="danger")
             return error, no_update, no_update, {'display': 'none'}, 0, ""
 
-        try:
-            # Этап 1: Загрузка данных
-            progress_data['status'] = "Загрузка исторических данных..."
+        thread = threading.Thread(target=calc_correlation(
+            object_id,
+            selected_params,
+            start_date,
+            end_date,
+            method,
+            auth_data,
+            start_time,
+            end_time,
+            utc_input
+        ))
+        thread.daemon = True
+        thread.start()
+        thread.join()
+        if global_error is None:
+            return global_results, global_matrix, global_plot
+        return global_error, no_update, no_update
 
+
+    def calc_correlation(
+            object_id,
+            selected_params,
+            start_date,
+            end_date,
+            method,
+            auth_data,
+            start_time,
+            end_time,
+            utc_input
+    ):
+        global global_error, global_results, global_matrix, global_plot
+
+        try:
+            progress_values_queue.put(1)
+            progress_statuses_queue.put("Получение данных...")
             parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
                 object_id=object_id,
                 params=','.join(selected_params),
@@ -285,87 +297,60 @@ def register_correlation_callbacks(app):
             parameters_data.set_session_id(auth_data['session_id'])
 
             result = parameters_data.get_object_historical_data()
+            progress_values_queue.put(20)
+            progress_statuses_queue.put("Обработка данных...")
 
             if not result['success']:
-                progress_data['is_running'] = False
                 error_msg = result.get('message', 'Неизвестная ошибка API')
-                error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
-                return error, no_update, no_update, {'display': 'none'}, 0, ""
-
-            # Этап 2: Подготовка данных
-            progress_data['status'] = "Подготовка данных..."
+                global_error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
+                return
 
             selected_params_names = [parameter_service.get_parameter_by_id(par) for par in selected_params]
 
             # Подготавливаем данные
             aligned_df = prepare_historical_data(result)
+            progress_values_queue.put(40)
+            progress_statuses_queue.put("Вычисление матрицы корреляции...")
 
             if not isinstance(aligned_df, pd.DataFrame):
-                progress_data['is_running'] = False
-                error = dbc.Alert("Данные за указанный период отсутствуют", color="warning")
-                return error, no_update, no_update, {'display': 'none'}, 0, ""
+                global_error = dbc.Alert("Данные за указанный период отсутствуют", color="warning")
+                return
 
             if len(aligned_df) < 2:
-                progress_data['is_running'] = False
-                error = dbc.Alert("Недостаточно общих данных точек после выравнивания", color="warning")
-                return error, no_update, no_update, {'display': 'none'}, 0, ""
-
-            # Этап 3: Расчет корреляции
-            progress_data['status'] = "Расчет корреляции..."
+                global_error = dbc.Alert("Недостаточно общих данных точек после выравнивания", color="warning")
+                return
 
             # Рассчитываем матрицу корреляции
             corr_matrix = calculate_correlation_matrix(aligned_df[selected_params_names], method)
 
-            # Этап 4: Генерация отчетов и графиков
-            progress_data['status'] = "Генерация отчетов..."
+            progress_values_queue.put(60)
+            progress_statuses_queue.put("Построение отчета...")
 
             # Генерируем отчет
             date_range_str = f"{start_date} - {end_date}"
             report = generate_correlation_report(corr_matrix, method, len(aligned_df),
                                                  date_range_str, selected_params_names)
 
+            progress_values_queue.put(80)
+            progress_statuses_queue.put("Построение диаграмм рассеивания...")
             # Создаем визуализации
             heatmap_fig = create_correlation_heatmap(corr_matrix)
             scatter_tabs = create_scatter_tabs(aligned_df, selected_params_names)
 
             # Формируем результаты
-            results_content = create_results_display(report, object_id, selected_params_names, aligned_df)
-            matrix_content = create_matrix_display(heatmap_fig)
+            global_results = create_results_display(report, object_id, selected_params_names, aligned_df)
+            global_matrix = create_matrix_display(heatmap_fig)
 
             # Используем вкладки для scatter plots
-            plot_content = html.Div([
+            global_plot = html.Div([
                 html.H5("Диаграммы рассеивания", className="mb-3"),
                 scatter_tabs
             ])
 
-            # Завершаем прогресс
-            progress_data['value'] = 100
-            progress_data['status'] = "Завершено!"
-            progress_data['is_running'] = False
-
-            return results_content, matrix_content, plot_content, {'display': 'none'}, 100, "Завершено!"
+            progress_values_queue.put(100)
+            progress_statuses_queue.put("Успех")
+            return
 
         except Exception as e:
-            progress_data['is_running'] = False
-            error = dbc.Alert(f"Ошибка вычисления корреляции: {str(e)}", color="danger")
-            return error, no_update, no_update, {'display': 'none'}, 0, f"Ошибка: {str(e)}"
-
-
-
-    # Добавим callback для скачивания данных
-    @app.callback(
-        Output("download-correlation", "data"),
-        Input("download-correlation-btn", "n_clicks"),
-        State('correlation-matrix', 'children'),
-        prevent_initial_call=True
-    )
-    def download_correlation_data(n_clicks, matrix_children):
-        """Скачивание матрицы корреляции"""
-        if n_clicks:
-            # Здесь можно добавить логику для создания файла с данными
-            # Пока возвращаем демо-данные
-            return dict(content="Матрица корреляции будет здесь", filename="correlation_matrix.txt")
-
-    def reset_parameters_on_object_change(object_id):
-        """Сброс выбранных параметров и дат при смене объекта"""
-        return "", None, None, None
+            global_error = dbc.Alert(f"Ошибка вычисления корреляции: {str(e)}", color="danger")
+            return

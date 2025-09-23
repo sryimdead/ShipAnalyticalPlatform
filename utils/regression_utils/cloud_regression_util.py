@@ -1,16 +1,16 @@
 from typing import List
-import pandas as pd
-import plotly.graph_objects as go
 
-import plotly.express as px
-from sklearn.linear_model import LinearRegression
 import numpy as np
-from dash import html, dcc
+import pandas as pd
+import plotly.express as px
+from dash import dcc, html
+import plotly.graph_objects as go
+from sklearn.linear_model import LinearRegression
 
 from config import Config
+from utils.base_util import prepare_historical_data
 from services.api_client import ParameterDataAPIClient
 from services.parameter_service import parameter_service
-from utils.base_util import prepare_historical_data
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 

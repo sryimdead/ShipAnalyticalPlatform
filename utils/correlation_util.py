@@ -1,11 +1,22 @@
 # utils/correlation_util.py
-import pandas as pd
+from typing import (
+    Any,
+    Dict,
+    List,
+    Tuple,
+    Optional,
+)
+
 import numpy as np
-from typing import Dict, List, Any, Tuple, Optional
-import plotly.graph_objects as go
+import pandas as pd
 import plotly.express as px
-from dash import html, dcc, dash_table
+import plotly.graph_objects as go
 import dash_bootstrap_components as dbc
+from dash import (
+    dcc,
+    html,
+    dash_table,
+)
 
 from services.objects_service import objects_service
 
@@ -118,15 +129,7 @@ def create_matrix_display(heatmap_fig) -> html.Div:
     """Создание отображения матрицы корреляции"""
     return html.Div([
         html.H5("Матрица корреляции", className="mb-3"),
-        dcc.Graph(figure=heatmap_fig),
-        dbc.Button(
-            "Скачать данные",
-            id="download-correlation-btn",
-            color="secondary",
-            className="mt-2",
-            size="sm"
-        ),
-        dcc.Download(id="download-correlation")
+        dcc.Graph(figure=heatmap_fig)
     ])
 
 def calculate_correlation_matrix(data: pd.DataFrame, method: str = 'pearson') -> pd.DataFrame:

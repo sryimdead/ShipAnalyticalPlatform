@@ -1,5 +1,13 @@
-from dash import Output, Input, State, no_update, html
 from datetime import datetime
+
+from dash import (
+    Input,
+    State,
+    Output,
+    html,
+    no_update,
+)
+
 from config import Config
 from services.api_client import ParamsAPIClient
 from services.objects_service import objects_service
