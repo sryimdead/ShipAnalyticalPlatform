@@ -87,7 +87,6 @@ def register_correlation_callbacks(app):
         if not object_id or not auth_data or not auth_data.get('session_id'):
             return [], True, "Сначала выберите объект", True, True, "", "", True
 
-        spinner = dbc.Spinner(color="primary", size="sm")
         objects_service.get_object_by_id(object_id)
         try:
             object_client = ParamsAPIClient(f"{Config.BASE_URL}{Config.PARAMS_URL.format(object_id=object_id)}")
@@ -104,7 +103,7 @@ def register_correlation_callbacks(app):
                     for param in parameters
                 ]
 
-                return param_options, False, None, False, False, spinner, "", True
+                return param_options, False, None, False, False, "", "", True
             error_msg = f"Ошибка загрузки параметров: {result.get('message', 'Неизвестная ошибка')}"
             return [], True, None, True, True, error_msg, "", True
 
@@ -331,21 +330,21 @@ def register_correlation_callbacks(app):
             report = generate_correlation_report(corr_matrix, method, len(aligned_df),
                                                  date_range_str, selected_params_names)
 
-            progress_values_queue.put(80)
-            progress_statuses_queue.put("Построение диаграмм рассеивания...")
+            # progress_values_queue.put(80)
+            # progress_statuses_queue.put("Построение диаграмм рассеивания...")
             # Создаем визуализации
             heatmap_fig = create_correlation_heatmap(corr_matrix)
-            scatter_tabs = create_scatter_tabs(aligned_df, selected_params_names)
+            # scatter_tabs = create_scatter_tabs(aligned_df, selected_params_names)
 
             # Формируем результаты
             global_results = create_results_display(report, object_id, selected_params_names, aligned_df)
             global_matrix = create_matrix_display(heatmap_fig)
 
-            # Используем вкладки для scatter plots
-            global_plot = html.Div([
-                html.H5("Диаграммы рассеивания", className="mb-3"),
-                scatter_tabs
-            ])
+            # # Используем вкладки для scatter plots
+            # global_plot = html.Div([
+            #     html.H5("Диаграммы рассеивания", className="mb-3"),
+            #     scatter_tabs
+            # ])
 
             progress_values_queue.put(100)
             progress_statuses_queue.put("Успех")
