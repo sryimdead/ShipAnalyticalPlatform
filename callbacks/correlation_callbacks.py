@@ -47,6 +47,7 @@ def register_correlation_callbacks(app):
     Args:
         app: экземпляр приложения
     """
+
     @app.callback(
         [Output('correlation-object-select', 'options'),
          Output('correlation-object-select', 'value')],
@@ -195,29 +196,34 @@ def register_correlation_callbacks(app):
         return no_update
 
     @app.callback(
-        [Output('progress-status', 'children'),
+        [Output('progress-container', 'style', allow_duplicate=True),
+         Output('progress-status', 'children'),
          Output('correlation-progress', 'value'),
-         Output('progress-container', 'style')],
+         Output('progress-update', 'disabled')],
         [Input('progress-update', 'n_intervals'),
-         Input('calculate-correlation-btn', 'n_clicks')]
+         Input('calculate-correlation-btn', 'n_clicks')],
+        prevent_initial_call=True
     )
     def update_progress(n_intervals, n_clicks):
+        global global_error
         if progress_values_queue.empty() or progress_statuses_queue.empty() or not n_clicks:
-            return no_update, no_update, no_update
+            return no_update, no_update, no_update, True
 
         progress_value = progress_values_queue.get()
         progress_status = progress_statuses_queue.get()
 
-        if progress_value == 100:
-            return '', '', {'display': 'none'}
+        if progress_value == 100 or global_error:
 
-        return progress_status, progress_value, {'display': 'block'}
+            return {'display': 'none'}, '', '', True
+
+        return {'display': 'block'}, progress_status, progress_value, False
 
 
     @app.callback(
         [Output('correlation-results', 'children'),
          Output('correlation-matrix', 'children'),
-         Output('correlation-plot', 'children')],
+         Output('correlation-plot', 'children'),
+         Output('progress-container', 'style', allow_duplicate=True)],
         Input('calculate-correlation-btn', 'n_clicks'),
         [State('correlation-object-select', 'value'),
          State('correlation-params-select', 'value'),
@@ -235,6 +241,8 @@ def register_correlation_callbacks(app):
                               end_time, utc_input):
         """Основная функция расчета корреляции с прогресс-баром"""
         global global_error, global_results, global_matrix, global_plot
+
+
         if n_clicks is None or not all([
             object_id,
             selected_params,
@@ -243,13 +251,24 @@ def register_correlation_callbacks(app):
             method,
             auth_data
         ]):
-            return no_update, no_update, no_update, {'display': 'none'}, 0, ""
+            return no_update, no_update, no_update, {'display': 'none'}
+
+
 
         if len(selected_params) < 2:
             error = dbc.Alert("Ошибка: необходимо выбрать минимум 2 параметра", color="danger")
-            return error, no_update, no_update, {'display': 'none'}, 0, ""
+            return error, no_update, no_update, {'display': 'none'}
 
-        thread = threading.Thread(target=calc_correlation(
+        # progress_values_queue = Queue()
+        # progress_statuses_queue = Queue()
+        # progress_values_queue.put(0)
+        # progress_statuses_queue.put("Начало загрузки...")
+        global_results = None
+        global_matrix = None
+        global_plot = None
+        global_error = None
+
+        calc_correlation(
             object_id,
             selected_params,
             start_date,
@@ -259,13 +278,10 @@ def register_correlation_callbacks(app):
             start_time,
             end_time,
             utc_input
-        ))
-        thread.daemon = True
-        thread.start()
-        thread.join()
+        )
         if global_error is None:
-            return global_results, global_matrix, global_plot
-        return global_error, no_update, no_update
+            return global_results, global_matrix, global_plot, {'display': 'none'}
+        return global_error, no_update, no_update, {'display': 'none'}
 
 
     def calc_correlation(
@@ -279,7 +295,7 @@ def register_correlation_callbacks(app):
             end_time,
             utc_input
     ):
-        global global_error, global_results, global_matrix, global_plot
+        global global_error, global_results, global_matrix, global_plot, progress_values_queue, progress_statuses_queue
 
         try:
             progress_values_queue.put(1)
@@ -330,12 +346,16 @@ def register_correlation_callbacks(app):
             report = generate_correlation_report(corr_matrix, method, len(aligned_df),
                                                  date_range_str, selected_params_names)
 
+            progress_values_queue.put(80)
+            progress_statuses_queue.put("Построение матрицы корреляции...")
             # progress_values_queue.put(80)
             # progress_statuses_queue.put("Построение диаграмм рассеивания...")
             # Создаем визуализации
             heatmap_fig = create_correlation_heatmap(corr_matrix)
             # scatter_tabs = create_scatter_tabs(aligned_df, selected_params_names)
 
+            progress_values_queue.put(90)
+            progress_statuses_queue.put("Вывод результата корреляции...")
             # Формируем результаты
             global_results = create_results_display(report, object_id, selected_params_names, aligned_df)
             global_matrix = create_matrix_display(heatmap_fig)
