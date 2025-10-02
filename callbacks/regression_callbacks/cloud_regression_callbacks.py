@@ -82,8 +82,10 @@ def register_cloud_regression_callbacks(app):
     @app.callback(
         [Output('intervals-num','disabled'),
          Output('cloud-params-error-message', 'children'),
-         Output({'type': 'interval', 'index': 0}, 'disabled')],
-        Input("cloud-regression-params-select", "value")
+         Output({'type': 'interval', 'index': 0}, 'disabled'),
+         Output('cloud-regression-params-select', 'disabled', allow_duplicate=True)],
+        Input("cloud-regression-params-select", "value"),
+        prevent_initial_call=True
     )
     def validate_params(selected_params):
         if not selected_params or len(selected_params) != 2:
@@ -91,13 +93,13 @@ def register_cloud_regression_callbacks(app):
                 "⚠️ Выберите ровно 2 параметра",
                 style={'fontWeight': 'bold'}
             )
-            return True, error_message, True
+            return True, error_message, True, False
 
         success_message = html.Span(
             f"✅ Выбрано 2 параметра",
             style={'color': 'green', 'fontWeight': 'bold'}
         )
-        return False, success_message, False
+        return False, success_message, False, True
 
     @app.callback(
         Output("intervals-pickers", "children"),

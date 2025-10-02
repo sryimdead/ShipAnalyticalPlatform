@@ -13,6 +13,7 @@ from services.api_client import ParamsAPIClient
 from services.objects_service import objects_service
 from services.parameter_service import parameter_service
 from utils.regression_utils.step_regression_util import calc_step_regression
+from callbacks.correlation_callbacks import utc_options
 
 
 def register_step_regression_callbacks(app):
@@ -81,7 +82,13 @@ def register_step_regression_callbacks(app):
          Output('date-start', 'disabled'),
          Output('date-step', 'disabled'),
          Output('periods-slider', 'disabled'),
-         Output('build-step-regression-btn', 'disabled')],
+         Output('build-step-regression-btn', 'disabled'),
+         Output('regression-params-select', 'disabled', allow_duplicate=True),
+         Output('step-time-select', 'disabled'),
+         Output('step-utc-select', 'disabled'),
+         Output('step-utc-select', 'value'),
+         Output('step-utc-select', 'options')
+         ],
         Input('regression-params-select', 'value'),
         prevent_initial_call=True
     )
@@ -91,13 +98,13 @@ def register_step_regression_callbacks(app):
                 "⚠️ Выберите ровно 2 параметра",
                 style={'fontWeight': 'bold'}
             )
-            return error_message, True, True, True, True
+            return error_message, True, True, True, True, False, True, True, no_update, no_update
 
         success_message = html.Span(
             f"✅ Выбрано 2 параметра",
             style={'color': 'green', 'fontWeight': 'bold'}
         )
-        return success_message, False, False, False, False
+        return success_message, False, False, False, False, True, False, False, utc_options[12]['value'], utc_options
 
     @app.callback(
         Output('periods-value', 'children'),
@@ -114,18 +121,25 @@ def register_step_regression_callbacks(app):
          State("date-start", 'date'),
          State("date-step", 'value'),
          State('periods-slider', 'value'),
+         State('step-time-select', 'value'),
+         State('step-utc-select', 'value'),
          State('auth-session-store', 'data')]
     )
-    def calculate_step_regression(n_clicks, object_id, selected_params, dt_start, dt_step, periods, auth_data):
+    def calculate_step_regression(n_clicks, object_id, selected_params, dt_start, dt_step, periods, t_start, utc_offset, auth_data):
         if n_clicks is None or not all([
             object_id,
             selected_params,
             dt_start,
             dt_step,
             periods,
+            t_start,
+            utc_offset,
             auth_data
         ]):
             return no_update
-        dt_start = datetime.strptime(dt_start, "%Y-%m-%d")
-        result = calc_step_regression(object_id, selected_params, dt_start, dt_step, periods, auth_data)
+        date = datetime.strptime(dt_start, "%Y-%m-%d")
+        time = datetime.strptime(t_start, "%H:%M:%S")
+        dt_start = datetime.combine(date.date(), time.time())
+
+        result = calc_step_regression(object_id, selected_params, dt_start, dt_step, periods, utc_offset, auth_data)
         return result

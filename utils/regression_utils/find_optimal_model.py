@@ -17,8 +17,11 @@ from sklearn.linear_model import (
 
 # Функция для оценки модели через кросс-валидацию
 def evaluate_model(model, x, y):
-    scores = cross_val_score(model, x.reshape(-1, 1), y, cv=5, scoring='r2')
-    return scores.mean()
+    try:
+        scores = cross_val_score(model, x.reshape(-1, 1), y, cv=5, scoring='r2')
+        return scores.mean()
+    except:
+        return None
 
 
 def find_optimal_model(x, y):
@@ -58,11 +61,16 @@ def find_optimal_model(x, y):
 
     for name, model in models.items():
         score = evaluate_model(model, x, y)
-        # print(f"{name}: R2={score:.3f}")
+
+        if score is None:
+            continue
         if score > best_score:
             best_score = score
             best_model_name = name
             best_model = model
+
+    if best_model is None:
+        return None
 
     print(f"\nЛучшая модель: {best_model_name} со средним R2={best_score:.3f}")
 
@@ -72,15 +80,6 @@ def find_optimal_model(x, y):
     # Предсказания для визуализации
     x_plot = np.linspace(x.min(), x.max(), 200)
     y_plot = best_model.predict(x_plot.reshape(-1, 1))
-
-    # Визуализация
-    plt.scatter(x, y, color='blue', alpha=0.5, label='Данные')
-    plt.plot(x_plot, y_plot, color='red', label='Лучшая модель')
-    plt.legend()
-    plt.xlabel('x')
-    plt.ylabel('y')
-    plt.title('Автоматический подбор модели регрессии')
-    plt.savefig('regression_plot.png')
 
     return best_model_name, best_model, x_plot, y_plot
 

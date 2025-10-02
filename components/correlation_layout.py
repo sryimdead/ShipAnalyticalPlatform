@@ -89,7 +89,7 @@ def create_correlation_page():
 
                                 dbc.Row([
                                     dbc.Col([
-                                        dbc.Label("Время начала", html_for="start-time-select"),
+                                        dbc.Label("Время начала временного интервала", html_for="start-time-select"),
                                         dbc.Input(
                                             id="start-time-select",
                                             type="time",
@@ -97,12 +97,11 @@ def create_correlation_page():
                                             step="1",
                                             disabled=True,
                                             className="form-control"
-                                        ),
-                                        dbc.FormText("Время начала дня (по умолчанию 00:00:00)")
+                                        )
                                     ], md=4, className="mb-3"),
 
                                     dbc.Col([
-                                        dbc.Label("Время окончания", html_for="end-time-select"),
+                                        dbc.Label("Время окончания временного интервала", html_for="end-time-select"),
                                         dbc.Input(
                                             id="end-time-select",
                                             type="time",
@@ -110,8 +109,7 @@ def create_correlation_page():
                                             step="1",
                                             disabled=True,
                                             className="form-control"
-                                        ),
-                                        dbc.FormText("Время окончания дня (по умолчанию 00:00:00)")
+                                        )
                                     ], md=4, className="mb-3"),
 
                                     dbc.Col([

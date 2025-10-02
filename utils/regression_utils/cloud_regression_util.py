@@ -5,10 +5,10 @@ import pandas as pd
 import plotly.express as px
 from dash import dcc, html
 import plotly.graph_objects as go
-from sklearn.linear_model import LinearRegression
+import dash_bootstrap_components as dbc
 
 from config import Config
-from utils.base_util import prepare_historical_data
+from utils.base_util import prepare_historical_data, filter_non_unique_data
 from services.api_client import ParameterDataAPIClient
 from services.parameter_service import parameter_service
 from utils.regression_utils.find_optimal_model import find_optimal_model
@@ -38,7 +38,12 @@ def calc_cloud_regression(
         if result['success']:
             param1_data = False
             param2_data = False
-            dframe = prepare_historical_data(result)
+            historical_df = prepare_historical_data(result)
+            if historical_df is None:
+                return dbc.Alert("Данные отсутствуют", color="warning")
+
+            dframe = filter_non_unique_data(historical_df)
+
             for param_data in dframe[f'{parameter_service.get_parameter_by_id(selected_params[0])}']:
                 if param_data != 0:
                     param1_data = True

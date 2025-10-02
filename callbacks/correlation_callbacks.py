@@ -19,7 +19,6 @@ from services.objects_service import objects_service
 from services.parameter_service import parameter_service
 from services.api_client import ParamsAPIClient, ParameterDataAPIClient
 from utils.correlation_util import (
-    create_scatter_tabs,
     create_matrix_display,
     create_results_display,
     create_correlation_heatmap,

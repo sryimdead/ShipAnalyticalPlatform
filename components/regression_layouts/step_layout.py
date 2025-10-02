@@ -67,6 +67,17 @@ def create_step_regression_page():
                                         )
                                     ], md=4, className="mb-3"),
                                     dbc.Col([
+                                        dbc.Label("Время начала временного интервала", html_for="end-time-select"),
+                                        dbc.Input(
+                                            id="step-time-select",
+                                            type="time",
+                                            value="00:00:00",
+                                            step="1",
+                                            disabled=True,
+                                            className="form-control"
+                                        ),
+                                    ], md=4, className="mb-3"),
+                                    dbc.Col([
                                         dbc.Label("Шаг", html_for="date_step"),
                                         dcc.Dropdown(
                                             id="date-step",
@@ -80,7 +91,10 @@ def create_step_regression_page():
                                             value=3600,
                                             disabled=True,
                                         )
-                                    ], md=4, className="mb-3"),
+                                    ], md=4, className="mb-3")
+                                ]),
+
+                                dbc.Row([
                                     dbc.Col([
                                         dbc.Label("Количество шагов", html_for="periods-slider"),
                                         dcc.Slider(
@@ -103,6 +117,14 @@ def create_step_regression_page():
                                         ),
                                         html.Div(id="periods-value", className="text-center text-muted mt-2",
                                                  children="Выбрано периодов: 10")
+                                    ], md=8, className="mb-3"),
+                                    dbc.Col([
+                                        dbc.Label("UTC", html_for="utc-select"),
+                                        dcc.Dropdown(
+                                            id="step-utc-select",
+                                            options=[],
+                                            disabled=True,
+                                        )
                                     ], md=4, className="mb-3")
                                 ]),
 

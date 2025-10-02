@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 import dash_bootstrap_components as dbc
 
 from config import Config
-from utils.base_util import prepare_historical_data
+from utils.base_util import prepare_historical_data, filter_non_unique_data, create_scatter_plot
 from services.api_client import ParameterDataAPIClient
 from services.parameter_service import parameter_service
 from utils.regression_utils.find_optimal_model import find_optimal_model
@@ -21,6 +21,7 @@ def calc_step_regression(
         dt_start: datetime,
         dt_step: int,
         periods: int,
+        utc_offset: int,
         auth_data: Dict
 ):
     delta = timedelta(seconds=dt_step)
@@ -42,7 +43,7 @@ def calc_step_regression(
             dt_finish=date_finish,
             t_start=time_start,
             t_finish=time_finish,
-            utc="10800"
+            utc=utc_offset
         )}")
         parameters_data.set_session_id(auth_data['session_id'])
 
@@ -50,7 +51,12 @@ def calc_step_regression(
         if result['success']:
             param1_data = False
             param2_data = False
-            dframe = prepare_historical_data(result)
+            historical_df = prepare_historical_data(result)
+            if historical_df is None:
+                return dbc.Alert("Данные отсутствуют", color="warning")
+
+            dframe = filter_non_unique_data(historical_df)
+
             for param_data in dframe[f'{parameter_service.get_parameter_by_id(selected_params[0])}']:
                 if param_data != 0:
                     param1_data = True
@@ -73,21 +79,15 @@ def get_step_regression_plot(dframes: List[pd.DataFrame], time_intervals: List[s
             dbc.Alert("Нет данных для построения графика", color="warning", className="mt-3")
         ])
 
-    fig = create_plotly_figure(dframes, time_intervals, selected_params)
+    return create_plotly_figure(dframes, time_intervals, selected_params)
 
-    return html.Div([
-        dbc.Alert("График регрессии построен успешно!", color="success", className="mb-3"),
-        dcc.Graph(
-            figure=fig,
-            config={'displayModeBar': True},
-            style={'height': '600px', 'width': '100%'}
-        )
-    ])
+
 
 
 def create_plotly_figure(dframes, time_intervals, selected_params):
     fig = go.Figure()
     selected_params = [parameter_service.get_parameter_by_id(param) for param in selected_params]
+    any_regression = []
     # Создаем цветовую палитру
     colors = px.colors.qualitative.Plotly
     if len(time_intervals) > len(colors):
@@ -112,23 +112,28 @@ def create_plotly_figure(dframes, time_intervals, selected_params):
         x_vals = valid_data[param_x].values
         y_vals = valid_data[param_y].values
 
-        # Строим линейную регрессию
         try:
-            model_name, model, x_range, y_trend = find_optimal_model(x_vals, y_vals)
+            optimal_model = find_optimal_model(x_vals, y_vals)
+            if optimal_model is not None:
+                any_regression.append(True)
+                model_name, model, x_range, y_trend = optimal_model
 
-            fig.add_trace(go.Scatter(
-                x=x_range,
-                y=y_trend,
-                mode='lines',
-                line=dict(color=colors[i % len(colors)], width=3),
-                name=f'{interval}({model_name})',
-                showlegend=True,
-                hovertemplate=(
-                    f'<b>Период:</b> {interval}<br>'
-                    f'<b>Модель:</b> {model_name}<br>'
-                    f'<b>Корреляция:</b> {np.corrcoef(x_vals, y_vals)[0, 1]:.3f}<extra></extra>'
-                )
-            ))
+                fig.add_trace(go.Scatter(
+                    x=x_range,
+                    y=y_trend,
+                    mode='lines',
+                    line=dict(color=colors[i % len(colors)], width=3),
+                    name=f'{interval}({model_name})',
+                    showlegend=True,
+                    hovertemplate=(
+                        f'<b>Период:</b> {interval}<br>'
+                        f'<b>Модель:</b> {model_name}<br>'
+                        f'<b>Корреляция:</b> {np.corrcoef(x_vals, y_vals)[0, 1]:.3f}<extra></extra>'
+                    )
+                ))
+
+            else:
+                any_regression.append(False)
 
             # Добавляем точки данных
             fig.add_trace(go.Scatter(
@@ -142,7 +147,7 @@ def create_plotly_figure(dframes, time_intervals, selected_params):
                     line=dict(width=1, color='white')
                 ),
                 name=f"{interval} (данные)",
-                showlegend=False,
+                showlegend=True,
                 hovertemplate=(
                     f'<b>{param_x}:</b> %{{x:.3f}}<br>'
                     f'<b>{param_y}:</b> %{{y:.3f}}<br>'
@@ -173,4 +178,21 @@ def create_plotly_figure(dframes, time_intervals, selected_params):
         margin=dict(r=150)
     )
 
-    return fig
+    message = dbc.Alert("График регрессии построен успешно!", color="success", className="mb-3")
+
+    if not np.any(any_regression):
+        message = dbc.Alert("Ни на одном промежутке не найдено достаточно данных для построения регрессии. Вывожу диаграммы рассеивания.", color="warning", className="mb-3")
+    elif not np.all(any_regression):
+        message = dbc.Alert(
+            "На некоторых промежутках не найдено достаточно данных для построения регрессии. Для этих промежутков вывожу диаграммы рассеивания.",
+            color="info", className="mb-3")
+
+
+    return html.Div([
+        message,
+        dcc.Graph(
+            figure=fig,
+            config={'displayModeBar': True},
+            style={'height': '600px', 'width': '100%'}
+        )
+    ])
