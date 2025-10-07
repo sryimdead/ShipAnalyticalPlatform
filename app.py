@@ -1,3 +1,5 @@
+import logging
+
 import diskcache
 import dash_bootstrap_components as dbc
 from dash import (
@@ -21,39 +23,40 @@ from callbacks.regression_callbacks.confidence_interval_callbacks import (
 from logger import Logger
 
 
-def create_app():
-    cache = diskcache.Cache("./cache")
-    background_callback_manager = DiskcacheManager(cache)
 
-    app = Dash(
-        __name__,
-        external_stylesheets=[dbc.themes.BOOTSTRAP],
-        suppress_callback_exceptions=True,
-        background_callback_manager=background_callback_manager
-    )
+cache = diskcache.Cache("./cache")
+background_callback_manager = DiskcacheManager(cache)
 
-    # Базовый layout с контейнером для контента
-    app.layout = html.Div([
-        dcc.Location(id='url', refresh=False),
-        dcc.Store(id='auth-session-store', storage_type='session'),
-        dcc.Store(id='global-objects-store', storage_type='memory'),
-        html.Div(id='page-content', children=create_login_form())
-    ])
+app = Dash(
+    __name__,
+    external_stylesheets=[dbc.themes.BOOTSTRAP],
+    suppress_callback_exceptions=True,
+    background_callback_manager=background_callback_manager
+)
 
-    register_layout_callbacks(app)
-    register_auth_callbacks(app)
-    register_search_callbacks(app)
-    register_correlation_callbacks(app)
-    register_step_regression_callbacks(app)
-    register_cloud_regression_callbacks(app)
-    register_confidence_interval_callbacks(app)
+# Базовый layout с контейнером для контента
+app.layout = html.Div([
+    dcc.Location(id='url', refresh=False),
+    dcc.Store(id='auth-session-store', storage_type='session'),
+    dcc.Store(id='global-objects-store', storage_type='memory'),
+    html.Div(id='page-content', children=create_login_form())
+])
 
-    return app
+register_layout_callbacks(app)
+register_auth_callbacks(app)
+register_search_callbacks(app)
+register_correlation_callbacks(app)
+register_step_regression_callbacks(app)
+register_cloud_regression_callbacks(app)
+register_confidence_interval_callbacks(app)
+
+
+
 
 
 if __name__ == '__main__':
-    app = create_app()
     with Logger():
+        logging.info("Запуск приложения")
         app.run(
             debug=Config.DEBUG,
             port=Config.PORT,
