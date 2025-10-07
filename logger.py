@@ -23,8 +23,11 @@ class Logger:
         self.logger.propagate = True
 
     def __setup(self):
-        info_handler = StreamHandler()
-        info_formatter = logging.Formatter("%(levelname)s: %(message)s")
+        info_handler = RotatingFileHandler(filename="/opt/dots/logs/dots-sap/info.log",
+                                            maxBytes=1024 * 1024,
+                                            encoding='utf8',
+                                            backupCount=10)
+        info_formatter = logging.Formatter("~~~~~~~~~~\n%(asctime)s\n%(message)s ", datefmt=self.datefmt)
         info_handler.setFormatter(info_formatter)
         info_handler.setLevel(logging.INFO)
 
