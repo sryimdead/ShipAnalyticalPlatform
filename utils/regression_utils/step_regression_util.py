@@ -1,3 +1,4 @@
+import logging
 from typing import Dict, List
 from datetime import datetime, timedelta
 
@@ -35,6 +36,7 @@ def calc_step_regression(
         date_finish = dt_finish.strftime("%Y-%m-%d")
         time_start = current_dt.strftime("%H:%M:%S")
         time_finish = dt_finish.strftime("%H:%M:%S")
+        current_dt = dt_finish
 
         parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
             object_id=object_id,
@@ -53,7 +55,7 @@ def calc_step_regression(
             param2_data = False
             historical_df = prepare_historical_data(result)
             if historical_df is None:
-                return dbc.Alert("Данные отсутствуют", color="warning")
+                continue
 
             dframe = filter_non_unique_data(historical_df)
 
@@ -69,12 +71,15 @@ def calc_step_regression(
                     f"{current_dt.strftime('%Y-%m-%d %H:%M')} - {dt_finish.strftime('%Y-%m-%d %H:%M')}")
 
         current_dt = dt_finish
-
+    if not len(dframes):
+        logging.critical("Пустые данные по всем периодам")
+        return dbc.Alert("Данные отсутствуют", color="warning")
     return get_step_regression_plot(dframes, time_intervals, selected_params)
 
 
 def get_step_regression_plot(dframes: List[pd.DataFrame], time_intervals: List[str], selected_params: List[str]):
     if not dframes:
+        logging.critical("Построение графика с пустыми данными")
         return html.Div([
             dbc.Alert("Нет данных для построения графика", color="warning", className="mt-3")
         ])

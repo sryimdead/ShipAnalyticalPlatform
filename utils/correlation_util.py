@@ -1,10 +1,11 @@
 # utils/correlation_util.py
+import logging
 from typing import (
     Any,
     Dict,
     List,
     Tuple,
-    Optional,
+    Optional, Union,
 )
 
 import numpy as np
@@ -24,42 +25,46 @@ from services.objects_service import objects_service
 def create_results_display(report: Dict[str, Any], object_id: str,
                            selected_params: List[str], data: pd.DataFrame) -> html.Div:
     """Создание отображения результатов с дополнительной статистикой"""
-    strong_positive = report['strong_positive_correlations']
-    strong_negative = report['strong_negative_correlations']
-    weak_corr = report['weak_correlations']
-    # Объединяем сильные корреляции
-    all_strong_corr = strong_positive + strong_negative
-    # Сортируем по абсолютному значению корреляции
-    all_strong_corr_sorted = sorted(all_strong_corr, key=lambda x: abs(x['correlation']), reverse=True)
+    try:
+        strong_positive = report['strong_positive_correlations']
+        strong_negative = report['strong_negative_correlations']
+        weak_corr = report['weak_correlations']
+        # Объединяем сильные корреляции
+        all_strong_corr = strong_positive + strong_negative
+        # Сортируем по абсолютному значению корреляции
+        all_strong_corr_sorted = sorted(all_strong_corr, key=lambda x: abs(x['correlation']), reverse=True)
 
-    strong_corr_items = []
-    for corr in all_strong_corr_sorted[:5]:  # Показываем топ-5 сильных корреляций
-        strength = "положительная" if corr['correlation'] > 0 else "отрицательная"
-        strong_corr_items.append(
-            html.Li(f"{corr['param1']} - {corr['param2']}: {corr['correlation']} ({strength})")
-        )
+        strong_corr_items = []
+        for corr in all_strong_corr_sorted[:5]:  # Показываем топ-5 сильных корреляций
+            strength = "положительная" if corr['correlation'] > 0 else "отрицательная"
+            strong_corr_items.append(
+                html.Li(f"{corr['param1']} - {corr['param2']}: {corr['correlation']} ({strength})")
+            )
 
-    weak_corr_items = []
-    for corr in weak_corr[:5]:  # Показываем топ-5 слабых корреляций
-        weak_corr_items.append(
-            html.Li(f"{corr['param1']} - {corr['param2']}: {corr['correlation']}")
-        )
+        weak_corr_items = []
+        for corr in weak_corr[:5]:  # Показываем топ-5 слабых корреляций
+            weak_corr_items.append(
+                html.Li(f"{corr['param1']} - {corr['param2']}: {corr['correlation']}")
+            )
 
-    # Добавляем статистику по корреляциям
-    stats = report['summary_stats']
+        # Добавляем статистику по корреляциям
+        stats = report['summary_stats']
 
-    # Создаем таблицу для статистики корреляций
-    correlation_stats_data = [
-        {'Статистика': 'Средняя корреляция', 'Значение': stats['mean_correlation']},
-        {'Статистика': 'Максимальная корреляция', 'Значение': stats['max_correlation']},
-        {'Статистика': 'Минимальная корреляция', 'Значение': stats['min_correlation']},
-        {'Статистика': 'Стандартное отклонение', 'Значение': stats['std_correlation']},
-        {'Статистика': 'Сильные положительные', 'Значение': len(strong_positive)},
-        {'Статистика': 'Сильные отрицательные', 'Значение': len(strong_negative)},
-        {'Статистика': 'Слабые корреляции', 'Значение': len(weak_corr)}
-    ]
+        # Создаем таблицу для статистики корреляций
+        correlation_stats_data = [
+            {'Статистика': 'Средняя корреляция', 'Значение': stats['mean_correlation']},
+            {'Статистика': 'Максимальная корреляция', 'Значение': stats['max_correlation']},
+            {'Статистика': 'Минимальная корреляция', 'Значение': stats['min_correlation']},
+            {'Статистика': 'Стандартное отклонение', 'Значение': stats['std_correlation']},
+            {'Статистика': 'Сильные положительные', 'Значение': len(strong_positive)},
+            {'Статистика': 'Сильные отрицательные', 'Значение': len(strong_negative)},
+            {'Статистика': 'Слабые корреляции', 'Значение': len(weak_corr)}
+        ]
 
-    object_name = objects_service.get_object_by_id(object_id).get('name')
+        object_name = objects_service.get_object_by_id(object_id).get('name')
+    except Exception as e:
+        logging.error(f"Ошибка расчета результатов корреляции: {str(e)}")
+        return html.Div()
     return html.Div([
         html.H4("Результаты корреляционного анализа", className="mb-3"),
         dbc.Row([
@@ -135,6 +140,7 @@ def create_matrix_display(heatmap_fig) -> html.Div:
 def calculate_correlation_matrix(data: pd.DataFrame, method: str = 'pearson') -> pd.DataFrame:
     """Расчет матрицы корреляции"""
     try:
+        logging.info("Расчет корреляции")
         # Преобразуем данные в числовой формат
         numeric_data = data.apply(pd.to_numeric, errors='coerce')
 
@@ -160,54 +166,59 @@ def calculate_correlation_matrix(data: pd.DataFrame, method: str = 'pearson') ->
         return corr_matrix.round(4)  # Округляем до 4 знаков
 
     except Exception as e:
+        logging.critical(f"Ошибка при расчете корреляции: {e}")
         raise Exception(f"Ошибка расчета корреляции: {str(e)}")
 
 
-def create_correlation_heatmap(corr_matrix: pd.DataFrame) -> go.Figure:
+def create_correlation_heatmap(corr_matrix: pd.DataFrame) -> Optional[go.Figure]:
     """Создание тепловой карты корреляции"""
     # Создаем аннотации для значений
-    annotations = []
-    for i, row in enumerate(corr_matrix.values):
-        for j, value in enumerate(row):
-            if (i == j):
-                text_value = ''
-                font_color = dict(color='white')
-                corr_matrix.values[i][j] = 0
-            else:
-                text_value = str(round(value, 3))
-                font_color = dict(color='white' if abs(value) > 0.5 else 'black')
-            annotations.append(
-                dict(
-                    x=corr_matrix.columns[j],
-                    y=corr_matrix.index[i],
-                    text=text_value,
-                    showarrow=False,
-                    font = font_color,
+    try:
+        annotations = []
+        for i, row in enumerate(corr_matrix.values):
+            for j, value in enumerate(row):
+                if (i == j):
+                    text_value = ''
+                    font_color = dict(color='white')
+                    corr_matrix.values[i][j] = 0
+                else:
+                    text_value = str(round(value, 3))
+                    font_color = dict(color='white' if abs(value) > 0.5 else 'black')
+                annotations.append(
+                    dict(
+                        x=corr_matrix.columns[j],
+                        y=corr_matrix.index[i],
+                        text=text_value,
+                        showarrow=False,
+                        font = font_color,
+                    )
                 )
-            )
 
-    fig = go.Figure(data=go.Heatmap(
-        z=corr_matrix.values,
-        x=corr_matrix.columns,
-        y=corr_matrix.index,
-        colorscale='RdBu_r',
-        zmin=-1,
-        zmax=1,
-        colorbar=dict(title='Коэффициент корреляции'),
-        hoverongaps=False,
-        hovertemplate='<b>%{y}</b> - <b>%{x}</b><br>Корреляция: %{z:.3f}<extra></extra>'
-    ))
+        fig = go.Figure(data=go.Heatmap(
+            z=corr_matrix.values,
+            x=corr_matrix.columns,
+            y=corr_matrix.index,
+            colorscale='RdBu_r',
+            zmin=-1,
+            zmax=1,
+            colorbar=dict(title='Коэффициент корреляции'),
+            hoverongaps=False,
+            hovertemplate='<b>%{y}</b> - <b>%{x}</b><br>Корреляция: %{z:.3f}<extra></extra>'
+        ))
 
-    fig.update_layout(
-        title='Матрица корреляции',
-        xaxis_title='Параметры',
-        yaxis_title='Параметры',
-        width=700,
-        height=600,
-        annotations=annotations
-    )
+        fig.update_layout(
+            title='Матрица корреляции',
+            xaxis_title='Параметры',
+            yaxis_title='Параметры',
+            width=700,
+            height=600,
+            annotations=annotations
+        )
 
-    return fig
+        return fig
+    except Exception as e:
+        logging.error(f"Ошибка во время создания карты корреляции: {str(e)}")
+        return None
 
 
 def create_scatter_matrix(data: pd.DataFrame, selected_params: List[str]) -> go.Figure:
@@ -252,63 +263,67 @@ def create_time_series_plot(data: pd.DataFrame, selected_params: List[str]) -> g
 
 def generate_correlation_report(corr_matrix: pd.DataFrame, method: str,
                                 data_points: int, date_range: str,
-                                selected_params: List[str]) -> Dict[str, Any]:
+                                selected_params: List[str]) -> Optional[Dict[str, Any]]:
     """Генерация отчета по корреляции"""
-    report = {
-        'method': method,
-        'data_points': data_points,
-        'date_range': date_range,
-        'selected_params': selected_params,
-        'matrix': corr_matrix,
-        'strong_positive_correlations': [],
-        'strong_negative_correlations': [],
-        'weak_correlations': [],
-        'summary_stats': {}
-    }
+    try:
+        report = {
+            'method': method,
+            'data_points': data_points,
+            'date_range': date_range,
+            'selected_params': selected_params,
+            'matrix': corr_matrix,
+            'strong_positive_correlations': [],
+            'strong_negative_correlations': [],
+            'weak_correlations': [],
+            'summary_stats': {}
+        }
 
-    # Статистика по матрице корреляции
-    report['summary_stats'] = {
-        'mean_correlation': round(corr_matrix.values.mean(), 3),
-        'max_correlation': round(corr_matrix.values.max(), 3),
-        'min_correlation': round(corr_matrix.values.min(), 3),
-        'std_correlation': round(corr_matrix.values.std(), 3)
-    }
+        # Статистика по матрице корреляции
+        report['summary_stats'] = {
+            'mean_correlation': round(corr_matrix.values.mean(), 3),
+            'max_correlation': round(corr_matrix.values.max(), 3),
+            'min_correlation': round(corr_matrix.values.min(), 3),
+            'std_correlation': round(corr_matrix.values.std(), 3)
+        }
 
-    # Находим сильные положительные корреляции (r > 0.7)
-    strong_positive = []
-    # Находим сильные отрицательные корреляции (r < -0.7)
-    strong_negative = []
-    # Находим слабые корреляции (|r| < 0.3)
-    weak_corr = []
+        # Находим сильные положительные корреляции (r > 0.7)
+        strong_positive = []
+        # Находим сильные отрицательные корреляции (r < -0.7)
+        strong_negative = []
+        # Находим слабые корреляции (|r| < 0.3)
+        weak_corr = []
 
-    for i in range(len(corr_matrix.columns)):
-        for j in range(i + 1, len(corr_matrix.columns)):
-            corr_value = corr_matrix.iloc[i, j]
-            param1 = corr_matrix.columns[i]
-            param2 = corr_matrix.columns[j]
+        for i in range(len(corr_matrix.columns)):
+            for j in range(i + 1, len(corr_matrix.columns)):
+                corr_value = corr_matrix.iloc[i, j]
+                param1 = corr_matrix.columns[i]
+                param2 = corr_matrix.columns[j]
 
-            correlation_info = {
-                'param1': param1,
-                'param2': param2,
-                'correlation': round(corr_value, 3)
-            }
+                correlation_info = {
+                    'param1': param1,
+                    'param2': param2,
+                    'correlation': round(corr_value, 3)
+                }
 
-            if corr_value > 0.7:
-                strong_positive.append(correlation_info)
-            elif corr_value < -0.7:
-                strong_negative.append(correlation_info)
-            elif abs(corr_value) < 0.3:
-                weak_corr.append(correlation_info)
+                if corr_value > 0.7:
+                    strong_positive.append(correlation_info)
+                elif corr_value < -0.7:
+                    strong_negative.append(correlation_info)
+                elif abs(corr_value) < 0.3:
+                    weak_corr.append(correlation_info)
 
-    report['strong_positive_correlations'] = sorted(strong_positive,
-                                                    key=lambda x: x['correlation'],
-                                                    reverse=True)
-    report['strong_negative_correlations'] = sorted(strong_negative,
-                                                    key=lambda x: x['correlation'])
-    report['weak_correlations'] = sorted(weak_corr,
-                                         key=lambda x: abs(x['correlation']))
+        report['strong_positive_correlations'] = sorted(strong_positive,
+                                                        key=lambda x: x['correlation'],
+                                                        reverse=True)
+        report['strong_negative_correlations'] = sorted(strong_negative,
+                                                        key=lambda x: x['correlation'])
+        report['weak_correlations'] = sorted(weak_corr,
+                                             key=lambda x: abs(x['correlation']))
 
-    return report
+        return report
+    except Exception as e:
+        logging.error(f"Ошибка во время построения отчета по корреляциям: {e}")
+        return None
 
 
 def calculate_descriptive_statistics(data: pd.DataFrame, selected_params: List[str]) -> pd.DataFrame:
@@ -348,7 +363,7 @@ def create_statistics_table(data: pd.DataFrame, selected_params: List[str]) -> d
     return dbc.Table(header + body, bordered=True, striped=True, hover=True)
 
 
-def create_correlation_list(correlations: List[Dict]) -> html.Ul:
+def create_correlation_list(correlations: List[Dict]) -> Union[html.P, html.Ul]:
     """Создание списка корреляций"""
     if not correlations:
         return html.P("Нет корреляций в этой категории")

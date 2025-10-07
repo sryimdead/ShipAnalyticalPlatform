@@ -1,3 +1,4 @@
+import logging
 from typing import (
     Any,
     Dict,
@@ -22,13 +23,14 @@ def prepare_historical_data(api_response: Dict[str, Any]) -> Optional[pd.DataFra
 
         param_data = {}
 
+
         for param_id, param_info in data.items():
             if len(param_info['data']) > 0:
                 timestamps = []
                 values = []
 
                 for item in param_info['data']:
-                    if len(item) > 0:
+                    if len(item) > 0 and isinstance(item[1], float):
                         timestamps.append(int(item[0] / 1000))
                         values.append(item[1])
                     else:
@@ -40,10 +42,13 @@ def prepare_historical_data(api_response: Dict[str, Any]) -> Optional[pd.DataFra
                 }
 
             else:
+                logging.critical(f"Пустые данные параметра {param_id}")
                 return None
 
         if not param_data:
             raise ValueError("Нет корректных данных параметров")
+
+        logging.info(f"Данные параметров получены")
 
         all_timestamps = set()
         for param_id, data_dict in param_data.items():
@@ -54,6 +59,7 @@ def prepare_historical_data(api_response: Dict[str, Any]) -> Optional[pd.DataFra
         df = pd.DataFrame({'timestamp': sorted_timestamps})
 
         for param_id, data_dict in param_data.items():
+            logging.info(f"Параметр: {param_id}, количество: {len(data_dict['values'])}")
             param_df = pd.DataFrame({
                 'timestamp': data_dict['timestamps'],
                 param_id: data_dict['values']
@@ -63,6 +69,13 @@ def prepare_historical_data(api_response: Dict[str, Any]) -> Optional[pd.DataFra
 
         if pd.api.types.is_integer_dtype(df['timestamp']):
             df['timestamp'] = pd.to_datetime(df['timestamp'], unit='s')
+
+
+        param_cols = [col for col in df.columns if col != 'timestamp']
+        non_zero_counts = df[param_cols].astype(bool).sum(axis=1)
+        df = df[non_zero_counts >= 2]
+
+        logging.info(f"Удалены 0 строки, осталось: {len(df['timestamp'])}")
 
         df = df.sort_values('timestamp').reset_index(drop=True)
         columns = []
@@ -131,6 +144,7 @@ def filter_non_unique_data(df: pd.DataFrame, tolerance: float = 0.0001) -> pd.Da
                 keep_mask.append(False)
 
         filtered_df = sorted_df[keep_mask].reset_index(drop=True)
+        logging.info(f"Отфильтрованы уникальные данные, количество: {len(filtered_df['timestamp'])}")
 
         return filtered_df
 

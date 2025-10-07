@@ -1,4 +1,5 @@
 # correlation_callbacks.py
+import logging
 import threading
 from queue import Queue
 from datetime import datetime
@@ -93,10 +94,12 @@ def register_correlation_callbacks(app):
             object_client.set_session_id(auth_data['session_id'])
 
             # Получаем параметры объекта
+            logging.info(f"Запрос на параметры для {object_id}")
             result = object_client.get_object_parameters()
 
             if result['success']:
                 parameters = result['data']['result'].get('data', {})
+                logging.info(f"Успешный ответ. Число параметров: {len(parameters)}")
                 parameter_service.set_parameters_data(parameters)
                 param_options = [
                     {'label': f"[ {param['number']} ] {param['name']}", 'value': param['id']}
@@ -105,10 +108,12 @@ def register_correlation_callbacks(app):
 
                 return param_options, False, None, False, False, "", "", True
             error_msg = f"Ошибка загрузки параметров: {result.get('message', 'Неизвестная ошибка')}"
+            logging.critical(error_msg)
             return [], True, None, True, True, error_msg, "", True
 
         except Exception as e:
-            error_msg = f"Ошибка: {str(e)}"
+            error_msg = f"Ошибка во время загрузки параметров: {str(e)}"
+            logging.critical(error_msg)
             return [], True, None, True, True, error_msg, "", True
 
     @app.callback(
@@ -239,7 +244,7 @@ def register_correlation_callbacks(app):
                               start_date, end_date, method, auth_data, start_time,
                               end_time, utc_input):
         """Основная функция расчета корреляции с прогресс-баром"""
-        global global_error, global_results, global_matrix, global_plot
+        global global_error, global_results, global_matrix, global_plot, progress_values_queue, progress_statuses_queue
 
 
         if n_clicks is None or not all([
@@ -258,10 +263,12 @@ def register_correlation_callbacks(app):
             error = dbc.Alert("Ошибка: необходимо выбрать минимум 2 параметра", color="danger")
             return error, no_update, no_update, {'display': 'none'}
 
-        # progress_values_queue = Queue()
-        # progress_statuses_queue = Queue()
-        # progress_values_queue.put(0)
-        # progress_statuses_queue.put("Начало загрузки...")
+        logging.info("Начало расчета корреляции")
+
+        progress_values_queue = Queue()
+        progress_statuses_queue = Queue()
+        progress_values_queue.put(0)
+        progress_statuses_queue.put("Начало загрузки...")
         global_results = None
         global_matrix = None
         global_plot = None
@@ -310,11 +317,13 @@ def register_correlation_callbacks(app):
             )}")
             parameters_data.set_session_id(auth_data['session_id'])
 
+
             result = parameters_data.get_object_historical_data()
             progress_values_queue.put(20)
             progress_statuses_queue.put("Обработка данных...")
 
             if not result['success']:
+                logging.critical("Ошибка при запросе данных параметров")
                 error_msg = result.get('message', 'Неизвестная ошибка API')
                 global_error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
                 return
@@ -327,10 +336,12 @@ def register_correlation_callbacks(app):
             progress_statuses_queue.put("Вычисление матрицы корреляции...")
 
             if not isinstance(aligned_df, pd.DataFrame):
+                logging.error("Данные после подготовки не pd.df")
                 global_error = dbc.Alert("Данные за указанный период отсутствуют", color="warning")
                 return
 
             if len(aligned_df) < 2:
+                logging.error("Недостаточно данных после подготовки")
                 global_error = dbc.Alert("Недостаточно общих данных точек после выравнивания", color="warning")
                 return
 
@@ -347,11 +358,8 @@ def register_correlation_callbacks(app):
 
             progress_values_queue.put(80)
             progress_statuses_queue.put("Построение матрицы корреляции...")
-            # progress_values_queue.put(80)
-            # progress_statuses_queue.put("Построение диаграмм рассеивания...")
-            # Создаем визуализации
+
             heatmap_fig = create_correlation_heatmap(corr_matrix)
-            # scatter_tabs = create_scatter_tabs(aligned_df, selected_params_names)
 
             progress_values_queue.put(90)
             progress_statuses_queue.put("Вывод результата корреляции...")
@@ -359,16 +367,11 @@ def register_correlation_callbacks(app):
             global_results = create_results_display(report, object_id, selected_params_names, aligned_df)
             global_matrix = create_matrix_display(heatmap_fig)
 
-            # # Используем вкладки для scatter plots
-            # global_plot = html.Div([
-            #     html.H5("Диаграммы рассеивания", className="mb-3"),
-            #     scatter_tabs
-            # ])
-
             progress_values_queue.put(100)
             progress_statuses_queue.put("Успех")
             return
 
         except Exception as e:
+            logging.error(f"Ошибка вычисления корреляции: {str(e)}")
             global_error = dbc.Alert(f"Ошибка вычисления корреляции: {str(e)}", color="danger")
             return

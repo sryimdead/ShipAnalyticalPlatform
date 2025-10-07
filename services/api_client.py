@@ -1,5 +1,6 @@
 # Базовый клиент для работы с API
 import json
+import logging
 from datetime import datetime
 from typing import (
     Any,
@@ -32,6 +33,7 @@ class APIClient:
         kwargs['headers'] = headers
 
         try:
+            logging.info(f"Попытка запроса {method} к {url}")
             response = self.session.request(
                 method=method,
                 url=url,
@@ -47,12 +49,14 @@ class APIClient:
 
             # Проверяем статус ответа
             if 200 <= response.status_code < 300:
+                logging.info("Успешный ответ от API.")
                 return {
                     'success': True,
                     'data': response_data,
                     'status_code': response.status_code
                 }
             else:
+                logging.critical(f"Неуспешный ответ {response.status_code} к запросу {method} на {url}")
                 return {
                     'success': False,
                     'message': f'HTTP Error {response.status_code}',
@@ -61,6 +65,7 @@ class APIClient:
                 }
 
         except requests.exceptions.RequestException as e:
+            logging.critical(f"Ошибка во время выполнения запроса {method} к {url}: {e}")
             return {
                 'success': False,
                 'message': str(e),

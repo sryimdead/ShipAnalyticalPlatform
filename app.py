@@ -1,4 +1,3 @@
-# Главное приложение
 import diskcache
 import dash_bootstrap_components as dbc
 from dash import (
@@ -19,6 +18,7 @@ from callbacks.regression_callbacks.cloud_regression_callbacks import register_c
 from callbacks.regression_callbacks.confidence_interval_callbacks import (
     register_confidence_interval_callbacks,
 )
+from logger import Logger
 
 
 def create_app():
@@ -53,8 +53,9 @@ def create_app():
 
 if __name__ == '__main__':
     app = create_app()
-    app.run(
-        debug=Config.DEBUG,
-        port=Config.PORT,
-        host=Config.HOST
-    )
+    with Logger():
+        app.run(
+            debug=Config.DEBUG,
+            port=Config.PORT,
+            host=Config.HOST
+        )

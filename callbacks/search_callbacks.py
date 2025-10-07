@@ -1,4 +1,6 @@
 # Callback для поиска объектов
+import logging
+
 import pandas as pd
 import dash_bootstrap_components as dbc
 from dash import (
@@ -70,20 +72,23 @@ def load_objects_data(auth_data):
         search_client.set_session_id(auth_data['session_id'])
 
         result = search_client.search_objects()
+        logging.info("Начат поиск объектов")
 
         if result['success']:
             data = result['data']['result'].get('data', {})
             objects_data = process_objects_data(data)
 
+            logging.info(f"Объекты найдены. Количество: {len(objects_data['ships'])}")
+
             objects_service.set_objects_data(objects_data)
 
             return objects_data
         else:
-            print(f"Ошибка получения данных: {result.get('message', 'Неизвестная ошибка')}")
+            logging.critical(f"Ошибка получения данных: {result.get('message', 'Неизвестная ошибка')}")
             return no_update
 
     except Exception as e:
-        print(f"Ошибка загрузки: {str(e)}")
+        logging.critical(f"Ошибка при загрузке объектов: {str(e)}")
         return no_update
 
 

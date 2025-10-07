@@ -72,7 +72,7 @@ def find_optimal_model(x, y):
     if best_model is None:
         return None
 
-    print(f"\nЛучшая модель: {best_model_name} со средним R2={best_score:.3f}")
+    # print(f"\nЛучшая модель: {best_model_name} со средним R2={best_score:.3f}")
 
     # Обучаем выбранную модель на полном наборе
     best_model.fit(x.reshape(-1, 1), y)

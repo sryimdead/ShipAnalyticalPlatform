@@ -1,3 +1,4 @@
+import logging
 from typing import List
 
 import numpy as np
@@ -21,6 +22,7 @@ def calc_cloud_regression(
         ends,
         auth_data
 ):
+    logging.info("Начало построения облачной регрессии")
     dframes = []
     for start, end in zip(starts, ends):
         parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
@@ -40,7 +42,8 @@ def calc_cloud_regression(
             param2_data = False
             historical_df = prepare_historical_data(result)
             if historical_df is None:
-                return dbc.Alert("Данные отсутствуют", color="warning")
+                logging.critical(f"Нет данных за период {start}:{end}")
+                continue
 
             dframe = filter_non_unique_data(historical_df)
 
@@ -53,12 +56,15 @@ def calc_cloud_regression(
             if param1_data and param2_data:
                 dframes.append(dframe)
 
+    if len(dframes) == 0:
+        logging.critical(f"Пустые данные после фильтрации")
+
     return get_regression_clouds(dframes)
 
 
 def get_regression_clouds(dframes: List[pd.DataFrame]):
     if not dframes:
-        return html.Div("Нет данных для построения графиков")
+        return dbc.Alert("Данные отсутствуют", color="warning")
 
     # Создаем фигуру без subplots (простой график)
     fig = go.Figure()

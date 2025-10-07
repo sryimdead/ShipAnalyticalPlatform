@@ -1,9 +1,10 @@
 # Сервис для работы с аутентификацией
+import logging
 from typing import Any, Dict
 
 from config import Config
 
-from .api_client import AuthAPIClient
+from services.api_client import AuthAPIClient
 
 
 class AuthService:
@@ -15,6 +16,7 @@ class AuthService:
         result = self.api_client.login(username, password)
 
         if result['success']:
+            logging.info("Успешная авторизация")
             # Получаем session_id из клиента
             session_id = result['data']['result']['session']['id']
             return {
@@ -23,4 +25,5 @@ class AuthService:
                 'message': 'Успешная авторизация'
             }
 
+        logging.critical(f"Ошибка авторизации {username}, {password}")
         return result
