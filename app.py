@@ -34,6 +34,17 @@ app = Dash(
     background_callback_manager=background_callback_manager
 )
 
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s %(levelname)s %(name)s %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+
+# Получаем логгер Gunicorn
+gunicorn_logger = logging.getLogger('gunicorn.error')
+app.logger.handlers = gunicorn_logger.handlers
+app.logger.setLevel(gunicorn_logger.level)
+
 # Базовый layout с контейнером для контента
 app.layout = html.Div([
     dcc.Location(id='url', refresh=False),

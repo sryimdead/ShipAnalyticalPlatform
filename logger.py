@@ -12,17 +12,16 @@ class Logger:
         self.queue = mp.Queue()
         self.datefmt = "%Y-%m-%d %H:%M:%S "
 
-        queue_handler = QueueHandler(self.queue)
 
         handlers = self.__setup()
-        self.listener = QueueListener(self.queue, *handlers, respect_handler_level=True)
+
 
         self.logger = logging.getLogger()
         self.logger.setLevel(logging.INFO)
-        self.logger.addHandler(queue_handler)
         self.logger.propagate = True
 
     def __setup(self):
+        handlers = []
         info_handler = RotatingFileHandler(filename="/opt/dots/logs/dots-sap/info.log",
                                             maxBytes=1024 * 1024,
                                             encoding='utf8',
@@ -30,6 +29,7 @@ class Logger:
         info_formatter = logging.Formatter("~~~~~~~~~~\n%(asctime)s\n%(message)s ", datefmt=self.datefmt)
         info_handler.setFormatter(info_formatter)
         info_handler.setLevel(logging.INFO)
+        handlers.append(info_handler)
 
         error_handler = RotatingFileHandler(filename="/opt/dots/logs/dots-sap/error.log",
                                             maxBytes=1024 * 1024,
@@ -38,6 +38,7 @@ class Logger:
         error_formatter = logging.Formatter("~~~~~~~~~~\n%(asctime)s\n%(message)s ", datefmt=self.datefmt)
         error_handler.setFormatter(error_formatter)
         error_handler.setLevel(logging.ERROR)
+        handlers.append(error_handler)
 
         critical_handler = RotatingFileHandler(filename="/opt/dots/logs/dots-sap/critical.log",
                                                maxBytes=1024 * 1024,
@@ -46,12 +47,19 @@ class Logger:
         critical_formatter = logging.Formatter("~~~~~~~~~~\n%(asctime)s\n%(message)s ", datefmt=self.datefmt)
         critical_handler.setFormatter(critical_formatter)
         critical_handler.setLevel(logging.CRITICAL)
+        handlers.append(critical_handler)
 
-        return [info_handler, error_handler, critical_handler]
+        console_handler = StreamHandler()
+        console_formatter = logging.Formatter("~~~~~~~~~~\n%(asctime)s\n%(message)s ", datefmt=self.datefmt)
+        console_handler.setFormatter(console_formatter)
+        console_handler.setLevel(logging.INFO)
+        handlers.append(console_handler)
+
+        return handlers
 
     def __enter__(self):
-        self.listener.start()
         return self.logger
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        self.listener.stop()
+        pass
+        # self.listener.stop()
