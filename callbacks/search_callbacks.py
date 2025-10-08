@@ -29,20 +29,23 @@ def register_search_callbacks(app):
          Output('objects-loading', 'children')],
         Input('url', 'pathname'),
         State('global-objects-store', 'data'),
+        State('auth-session-store', 'data'),
     )
-    def handle_objects_display(pathname, objects_data):
+    def handle_objects_display(pathname, objects_data, auth_data):
         """
         Коллбэк для отображения страницы списка объектов
         Args:
             pathname: адрес страницы
             objects_data: данные объектов
+            auth_data: инфо о сессии
         """
+        if not objects_data or not objects_service.has_data():
+            logging.info("Нет объектов при открытии страницы, поиск")
+            objects_data = load_objects_data(auth_data)
+
         if pathname == '/objects':
-            if objects_data and objects_service.has_data():
-                table = create_objects_table(objects_data)
-                return table, ""
-            else:
-                return dbc.Alert("Объекты еще не загружены. Вернитесь на главную страницу.", color="warning"), ""
+            table = create_objects_table(objects_data)
+            return table, ""
 
         return no_update, no_update
 
@@ -53,7 +56,9 @@ def register_search_callbacks(app):
         prevent_initial_call=True
     )
     def load_objects_on_auth(auth_data, existing_objects):
+
         if auth_data and auth_data.get('session_id') and not existing_objects:
+            logging.info(f"Новая сессия: {auth_data.get('session_id')}, поиск объектов")
             return load_objects_data(auth_data)
 
         return no_update
