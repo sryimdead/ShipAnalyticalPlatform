@@ -26,7 +26,7 @@ def register_confidence_interval_callbacks(app):
         """Загрузка списка объектов при открытии страницы пошаговой регрессии"""
         if pathname == '/regression/v2' and auth_data and auth_data.get('session_id'):
             ships = objects_data['ships']
-
+            logging.info(f"Число судов: {len(ships)}")
             if ships:
                 options = [
                     {'label': f"{ships.get(ship)['name']} (ID: {ship})", 'value': ship}

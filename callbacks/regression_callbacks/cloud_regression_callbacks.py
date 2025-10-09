@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 import dash_bootstrap_components as dbc
@@ -27,7 +28,7 @@ def register_cloud_regression_callbacks(app):
     def load_objects_on_cloud_regression_page(pathname, auth_data, objects_store):
         if pathname == '/regression/v1' and auth_data and auth_data.get('session_id'):
             ships = objects_store['ships']
-
+            logging.info(f"Число судов: {len(ships)}")
             if ships:
                 options = [
                     {'label': f"{ships.get(ship)['name']} (ID: {ship})", 'value': ship}
