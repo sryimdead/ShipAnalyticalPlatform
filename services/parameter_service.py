@@ -12,7 +12,7 @@ class ParameterService:
 
     def set_parameters_data(self, parameters_data: Dict[str, Any]):
         """Установить данные объектов"""
-        self.parameters_data = parameters_data or {}
+        self.parameters_data = parameters_data
 
     def get_parameter_by_id(self, parameter_id: str) -> Optional[Dict[str, Any]]:
         """Получить параметр по ID"""
