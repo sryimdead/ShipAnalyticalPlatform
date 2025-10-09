@@ -137,13 +137,6 @@ def create_correlation_page():
                         ])
                     ], className="mb-4"),
 
-                    html.Div(id="progress-container", style={'display': 'none'}, children=[
-                        dcc.Interval(id='progress-update', interval=10, disabled=False),
-                        dbc.Progress(id="correlation-progress", value=0, striped=True, animated=True,
-                                     className="mb-3", style={'height': '20px'}),
-                        html.Div(id="progress-status", className="text-center mb-3")
-                    ]),
-
                     dbc.Card([
                         dbc.CardHeader("Результаты корреляции"),
                         dbc.CardBody([
