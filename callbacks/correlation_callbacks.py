@@ -101,6 +101,7 @@ def register_correlation_callbacks(app):
                 parameters = result['data']['result'].get('data', {})
                 logging.info(f"Успешный ответ. Число параметров: {len(parameters)}")
                 parameter_service.set_parameters_data(parameters)
+                logging.info(f"Записаны параметры, количество: {len(parameter_service.parameters_data)}")
                 param_options = [
                     {'label': f"[ {param['number']} ] {param['name']}", 'value': param['id']}
                     for param in parameters
@@ -328,6 +329,7 @@ def register_correlation_callbacks(app):
                 global_error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
                 return
 
+            logging.info(f"Количество параметров в хранилище: {len(parameter_service.parameters_data)}")
             selected_params_names = [parameter_service.get_parameter_by_id(par) for par in selected_params]
             logging.info(f"Получены названия параметров: {[name for name in selected_params_names]}")
 
