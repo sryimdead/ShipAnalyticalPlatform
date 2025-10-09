@@ -87,7 +87,7 @@ def get_step_regression_plot(dframes: List[pd.DataFrame], time_intervals: List[s
 
 def create_plotly_figure(dframes, time_intervals, params_dict):
     fig = go.Figure()
-    selected_params = params_dict.values()
+    selected_params = list(params_dict.values())
     any_regression = []
     # Создаем цветовую палитру
     colors = px.colors.qualitative.Plotly
