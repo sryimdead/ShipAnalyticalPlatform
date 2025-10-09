@@ -340,30 +340,30 @@ def register_correlation_callbacks(app):
                 global_error = dbc.Alert("Данные за указанный период отсутствуют", color="warning")
                 return
 
-            if len(aligned_df) < 2:
+            if len(aligned_df['timestamp']) < 2:
                 logging.error("Недостаточно данных после подготовки")
                 global_error = dbc.Alert("Недостаточно общих данных точек после выравнивания", color="warning")
                 return
 
+            logging.info("Вычисление корреляционной матрицы")
+
             # Рассчитываем матрицу корреляции
             corr_matrix = calculate_correlation_matrix(aligned_df[selected_params_names], method)
 
-            progress_values_queue.put(60)
-            progress_statuses_queue.put("Построение отчета...")
+            logging.info("Построение отчета")
 
             # Генерируем отчет
             date_range_str = f"{start_date} - {end_date}"
             report = generate_correlation_report(corr_matrix, method, len(aligned_df),
                                                  date_range_str, selected_params_names)
 
-            progress_values_queue.put(80)
-            progress_statuses_queue.put("Построение матрицы корреляции...")
-
+            logging.info("Отображение корреляционной матрицы")
             heatmap_fig = create_correlation_heatmap(corr_matrix)
 
-            progress_values_queue.put(90)
-            progress_statuses_queue.put("Вывод результата корреляции...")
+
             # Формируем результаты
+            logging.info("Вывод результатов")
+
             global_results = create_results_display(report, object_id, selected_params_names, aligned_df)
             global_matrix = create_matrix_display(heatmap_fig)
 

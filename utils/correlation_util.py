@@ -137,7 +137,10 @@ def create_matrix_display(heatmap_fig) -> html.Div:
         dcc.Graph(figure=heatmap_fig)
     ])
 
-def calculate_correlation_matrix(data: pd.DataFrame, method: str = 'pearson') -> pd.DataFrame:
+def calculate_correlation_matrix(
+        data: pd.DataFrame,
+        method: str = 'pearson'
+) -> pd.DataFrame:
     """Расчет матрицы корреляции"""
     try:
         logging.info("Расчет корреляции")
