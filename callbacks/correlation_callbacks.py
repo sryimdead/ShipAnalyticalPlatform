@@ -329,6 +329,7 @@ def register_correlation_callbacks(app):
                 return
 
             selected_params_names = [parameter_service.get_parameter_by_id(par) for par in selected_params]
+            logging.info(f"Получены названия параметров: {[name for name in selected_params_names]}")
 
             # Подготавливаем данные
             aligned_df = prepare_historical_data(result)
