@@ -37,8 +37,8 @@ def calc_cloud_regression(
 
         result = parameters_data.get_object_historical_data()
         if result['success']:
-            param1_data = False
-            param2_data = False
+            params_data = False
+
             historical_df = prepare_historical_data(result, params_dict)
             if historical_df is None:
                 logging.critical(f"Нет данных за период {start}:{end}")
@@ -46,13 +46,11 @@ def calc_cloud_regression(
 
             dframe = filter_non_unique_data(historical_df)
 
-            for param_data in dframe[f'{params_dict.values()[0]}']:
-                if param_data != 0:
-                    param1_data = True
-            for param_data in dframe[f'{params_dict.values()[1]}']:
-                if param_data != 0:
-                    param2_data = True
-            if param1_data and param2_data:
+            for key in params_dict.keys():
+                if np.any(dframe[f'{params_dict.get(key)}']):
+                    params_data = True
+
+            if params_data:
                 dframes.append(dframe)
 
     if len(dframes) == 0:

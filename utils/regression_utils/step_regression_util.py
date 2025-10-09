@@ -50,24 +50,21 @@ def calc_step_regression(
 
         result = parameters_data.get_object_historical_data()
         if result['success']:
-            param1_data = False
-            param2_data = False
+            params_data = False
             historical_df = prepare_historical_data(result, params_dict)
             if historical_df is None:
                 continue
 
             dframe = filter_non_unique_data(historical_df)
+            for key in params_dict.keys():
+                if np.any(dframe[f'{params_dict.get(key)}']):
+                    params_data = True
 
-            for param_data in dframe[f'{params_dict.values()[0]}']:
-                if param_data != 0:
-                    param1_data = True
-            for param_data in dframe[f'{params_dict.values()[1]}']:
-                if param_data != 0:
-                    param2_data = True
-            if param1_data and param2_data:
+            if params_data:
                 dframes.append(dframe)
                 time_intervals.append(
                     f"{current_dt.strftime('%Y-%m-%d %H:%M')} - {dt_finish.strftime('%Y-%m-%d %H:%M')}")
+
 
         current_dt = dt_finish
     if not len(dframes):
