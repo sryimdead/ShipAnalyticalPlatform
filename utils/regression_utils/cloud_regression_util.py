@@ -46,10 +46,10 @@ def calc_cloud_regression(
 
             dframe = filter_non_unique_data(historical_df)
 
-            for param_data in dframe[f'{params_dict.get(params_dict.keys()[0])}']:
+            for param_data in dframe[f'{params_dict.values()[0]}']:
                 if param_data != 0:
                     param1_data = True
-            for param_data in dframe[f'{params_dict.get(params_dict.keys()[1])}']:
+            for param_data in dframe[f'{params_dict.values()[1]}']:
                 if param_data != 0:
                     param2_data = True
             if param1_data and param2_data:
