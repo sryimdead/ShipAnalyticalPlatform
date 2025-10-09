@@ -1,7 +1,5 @@
 # correlation_callbacks.py
 import logging
-import threading
-from queue import Queue
 from datetime import datetime
 
 import pandas as pd
@@ -16,7 +14,6 @@ from dash import (
 
 from config import Config
 from utils.base_util import prepare_historical_data
-from services.parameter_service import parameter_service
 from services.api_client import ParamsAPIClient, ParameterDataAPIClient
 from utils.correlation_util import (
     create_matrix_display,
@@ -29,15 +26,6 @@ from utils.correlation_util import (
 utc_options = [
     {'label': f'UTC {zone}','value': f'{zone * 3600}'} for zone in range(-12, 14)
 ]
-
-progress_values_queue = Queue()
-progress_statuses_queue = Queue()
-progress_values_queue.put(0)
-progress_statuses_queue.put("Начало загрузки...")
-global_results = None
-global_matrix = None
-global_plot = None
-global_error = None
 
 
 def register_correlation_callbacks(app):
@@ -202,35 +190,11 @@ def register_correlation_callbacks(app):
                 return no_update
         return no_update
 
-    @app.callback(
-        [Output('progress-container', 'style', allow_duplicate=True),
-         Output('progress-status', 'children'),
-         Output('correlation-progress', 'value'),
-         Output('progress-update', 'disabled')],
-        [Input('progress-update', 'n_intervals'),
-         Input('calculate-correlation-btn', 'n_clicks')],
-        prevent_initial_call=True
-    )
-    def update_progress(n_intervals, n_clicks):
-        global global_error
-        if progress_values_queue.empty() or progress_statuses_queue.empty() or not n_clicks:
-            return no_update, no_update, no_update, True
-
-        progress_value = progress_values_queue.get()
-        progress_status = progress_statuses_queue.get()
-
-        if progress_value == 100 or global_error:
-
-            return {'display': 'none'}, '', '', True
-
-        return {'display': 'block'}, progress_status, progress_value, False
-
 
     @app.callback(
         [Output('correlation-results', 'children'),
          Output('correlation-matrix', 'children'),
-         Output('correlation-plot', 'children'),
-         Output('progress-container', 'style', allow_duplicate=True)],
+         Output('correlation-plot', 'children')],
         Input('calculate-correlation-btn', 'n_clicks'),
         [State('correlation-object-select', 'value'),
          State('correlation-params-select', 'value'),
@@ -248,8 +212,6 @@ def register_correlation_callbacks(app):
                               start_date, end_date, method, auth_data, start_time,
                               end_time, utc_input, parameters_store):
         """Основная функция расчета корреляции с прогресс-баром"""
-        global global_error, global_results, global_matrix, global_plot, progress_values_queue, progress_statuses_queue
-
 
         if n_clicks is None or not all([
             object_id,
@@ -260,28 +222,19 @@ def register_correlation_callbacks(app):
             auth_data,
             parameters_store
         ]):
-            return no_update, no_update, no_update, {'display': 'none'}
+            return no_update, no_update, no_update
 
 
 
         if len(selected_params) < 2:
             error = dbc.Alert("Ошибка: необходимо выбрать минимум 2 параметра", color="danger")
-            return error, no_update, no_update, {'display': 'none'}
+            return error, no_update, no_update
 
         logging.info("Начало расчета корреляции")
 
-        progress_values_queue = Queue()
-        progress_statuses_queue = Queue()
-        progress_values_queue.put(0)
-        progress_statuses_queue.put("Начало загрузки...")
-        global_results = None
-        global_matrix = None
-        global_plot = None
-        global_error = None
-
         params_dict = {param:parameters_store.get(param) for param in selected_params}
 
-        calc_correlation(
+        return calc_correlation(
             object_id,
             params_dict,
             start_date,
@@ -292,9 +245,6 @@ def register_correlation_callbacks(app):
             end_time,
             utc_input
         )
-        if global_error is None:
-            return global_results, global_matrix, global_plot, {'display': 'none'}
-        return global_error, None, None, {'display': 'none'}
 
 
     def calc_correlation(
@@ -308,11 +258,9 @@ def register_correlation_callbacks(app):
             end_time,
             utc_input
     ):
-        global global_error, global_results, global_matrix, global_plot, progress_values_queue, progress_statuses_queue
 
         try:
-            progress_values_queue.put(1)
-            progress_statuses_queue.put("Получение данных...")
+
             parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
                 object_id=object_id,
                 params=','.join(params_dict.keys()),
@@ -326,29 +274,26 @@ def register_correlation_callbacks(app):
 
 
             result = parameters_data.get_object_historical_data()
-            progress_values_queue.put(20)
-            progress_statuses_queue.put("Обработка данных...")
 
             if not result['success']:
                 logging.critical("Ошибка при запросе данных параметров")
                 error_msg = result.get('message', 'Неизвестная ошибка API')
-                global_error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
-                return
+                error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
+                return error, None, None
 
             # Подготавливаем данные
             aligned_df = prepare_historical_data(result, params_dict)
-            progress_values_queue.put(40)
-            progress_statuses_queue.put("Вычисление матрицы корреляции...")
+
 
             if not isinstance(aligned_df, pd.DataFrame):
                 logging.error("Данные после подготовки не pd.df")
-                global_error = dbc.Alert("Данные за указанный период отсутствуют", color="warning")
-                return
+                error = dbc.Alert("Данные за указанный период отсутствуют", color="warning")
+                return error, None, None
 
             if len(aligned_df['timestamp']) < 2:
                 logging.error("Недостаточно данных после подготовки")
-                global_error = dbc.Alert("Недостаточно общих данных точек после выравнивания", color="warning")
-                return
+                error = dbc.Alert("Недостаточно общих данных точек после выравнивания", color="warning")
+                return error, None, None
 
             logging.info("Вычисление корреляционной матрицы")
 
@@ -369,14 +314,12 @@ def register_correlation_callbacks(app):
             # Формируем результаты
             logging.info("Вывод результатов")
 
-            global_results = create_results_display(report, object_id, params_dict.values(), aligned_df)
-            global_matrix = create_matrix_display(heatmap_fig)
+            results = create_results_display(report, object_id, params_dict.values(), aligned_df)
+            matrix = create_matrix_display(heatmap_fig)
 
-            progress_values_queue.put(100)
-            progress_statuses_queue.put("Успех")
-            return
+            return results, matrix, None
 
         except Exception as e:
             logging.error(f"Ошибка вычисления корреляции: {str(e)}")
-            global_error = dbc.Alert(f"Ошибка вычисления корреляции: {str(e)}", color="danger")
-            return
+            error = dbc.Alert(f"Ошибка вычисления корреляции: {str(e)}", color="danger")
+            return error, None, None
