@@ -288,7 +288,7 @@ def register_correlation_callbacks(app):
         )
         if global_error is None:
             return global_results, global_matrix, global_plot, {'display': 'none'}
-        return global_error, no_update, no_update, {'display': 'none'}
+        return global_error, None, None, {'display': 'none'}
 
 
     def calc_correlation(

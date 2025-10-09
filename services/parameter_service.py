@@ -1,3 +1,4 @@
+import logging
 from typing import (
     Any,
     Dict,
@@ -12,7 +13,9 @@ class ParameterService:
 
     def set_parameters_data(self, parameters_data: Dict[str, Any]):
         """Установить данные объектов"""
-        self.parameters_data = parameters_data
+        if len(parameters_data) > 0:
+            logging.info(f"Параметры сохранены. Количество: {len(parameters_data)}")
+            self.parameters_data = parameters_data
 
     def get_parameter_by_id(self, parameter_id: str) -> Optional[Dict[str, Any]]:
         """Получить параметр по ID"""
