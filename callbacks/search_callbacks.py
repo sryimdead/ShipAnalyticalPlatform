@@ -44,6 +44,7 @@ def register_search_callbacks(app):
             objects_data = load_objects_data(auth_data)
 
         if pathname == '/objects':
+            logging.info(f"Построение таблицы, сессия: {auth_data.get('session_id')}, количество найденных объектов: {len(objects_data)}")
             table = create_objects_table(objects_data)
             return table, ""
 
@@ -67,9 +68,11 @@ def register_search_callbacks(app):
 def load_objects_data(auth_data):
     """Загрузка данных объектов один раз после авторизации"""
     if not auth_data or not auth_data.get('session_id'):
+        logging.critical("Попытка загрузки объектов без авторизации")
         return no_update
 
     if objects_service.has_data():
+        logging.info("Объекты уже были загружены, вывожу")
         return objects_service.get_all_data()
 
     try:

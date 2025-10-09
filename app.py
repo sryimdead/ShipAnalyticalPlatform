@@ -64,7 +64,6 @@ register_confidence_interval_callbacks(app)
 
 
 
-
 if __name__ == '__main__':
     with Logger():
         logging.info("Запуск приложения")
