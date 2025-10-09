@@ -15,7 +15,6 @@ from dash import (
 
 from config import Config
 from services.api_client import SearchAPIClient
-from services.objects_service import objects_service
 
 
 def register_search_callbacks(app):
@@ -39,7 +38,7 @@ def register_search_callbacks(app):
             objects_data: данные объектов
             auth_data: инфо о сессии
         """
-        if not objects_data or not objects_service.has_data():
+        if not objects_data:
             logging.info("Нет объектов при открытии страницы, поиск")
             objects_data = load_objects_data(auth_data)
 
@@ -71,10 +70,6 @@ def load_objects_data(auth_data):
         logging.critical("Попытка загрузки объектов без авторизации")
         return no_update
 
-    if objects_service.has_data():
-        logging.info("Объекты уже были загружены, вывожу")
-        return objects_service.get_all_data()
-
     try:
         search_client = SearchAPIClient(f"{Config.BASE_URL}{Config.SEARCH_URL}")
         search_client.set_session_id(auth_data['session_id'])
@@ -87,8 +82,6 @@ def load_objects_data(auth_data):
             objects_data = process_objects_data(data)
 
             logging.info(f"Объекты найдены. Количество: {len(objects_data['ships'])}")
-
-            objects_service.set_objects_data(objects_data)
 
             return objects_data
         else:

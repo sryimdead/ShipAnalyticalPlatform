@@ -50,6 +50,7 @@ app.layout = html.Div([
     dcc.Location(id='url', refresh=False),
     dcc.Store(id='auth-session-store', storage_type='session'),
     dcc.Store(id='global-objects-store', storage_type='memory'),
+    dcc.Store(id='parameters-store', storage_type='memory'),
     html.Div(id='page-content', children=create_login_form())
 ])
 

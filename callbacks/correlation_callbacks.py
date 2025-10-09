@@ -16,7 +16,6 @@ from dash import (
 
 from config import Config
 from utils.base_util import prepare_historical_data
-from services.objects_service import objects_service
 from services.parameter_service import parameter_service
 from services.api_client import ParamsAPIClient, ParameterDataAPIClient
 from utils.correlation_util import (
@@ -52,16 +51,17 @@ def register_correlation_callbacks(app):
         [Output('correlation-object-select', 'options'),
          Output('correlation-object-select', 'value')],
         Input('url', 'pathname'),
-        State('auth-session-store', 'data')
+        [State('auth-session-store', 'data'),
+        State('global-objects-store', 'data')]
     )
-    def load_objects_on_correlation_page(pathname, auth_data):
+    def load_objects_on_correlation_page(pathname, auth_data, objects_data):
         """Загрузка списка объектов при открытии страницы корреляции"""
         if pathname == '/correlation' and auth_data and auth_data.get('session_id'):
-            ships = objects_service.get_ships()
+            ships = objects_data['ships']
 
             if ships:
                 options = [
-                    {'label': f"{ship['name']} (ID: {ship['id']})", 'value': ship['id']}
+                    {'label': f"{ships.get(ship)['name']} (ID: {ship})", 'value': ship}
                     for ship in ships
                 ]
                 return options, None
@@ -78,7 +78,8 @@ def register_correlation_callbacks(app):
          Output('correlation-method', 'disabled'),
          Output('object-loading-spinner', 'children', allow_duplicate=True),
          Output('params-error-message', 'children'),
-         Output('calculate-correlation-btn', 'disabled')],
+         Output('calculate-correlation-btn', 'disabled'),
+         Output('parameters-store', 'data')],
         Input('correlation-object-select', 'value'),
         State('auth-session-store', 'data'),
         prevent_initial_call=True
@@ -86,9 +87,8 @@ def register_correlation_callbacks(app):
     def load_object_parameters(object_id, auth_data):
         """Загрузка параметров выбранного объекта и настройка дат"""
         if not object_id or not auth_data or not auth_data.get('session_id'):
-            return [], True, "Сначала выберите объект", True, True, "", "", True
+            return [], True, "Сначала выберите объект", True, True, "", "", True, {}
 
-        objects_service.get_object_by_id(object_id)
         try:
             object_client = ParamsAPIClient(f"{Config.BASE_URL}{Config.PARAMS_URL.format(object_id=object_id)}")
             object_client.set_session_id(auth_data['session_id'])
@@ -100,22 +100,24 @@ def register_correlation_callbacks(app):
             if result['success']:
                 parameters = result['data']['result'].get('data', {})
                 logging.info(f"Успешный ответ. Число параметров: {len(parameters)}")
-                parameter_service.set_parameters_data(parameters)
-                logging.info(f"Записаны параметры, количество: {len(parameter_service.parameters_data)}")
+
                 param_options = [
                     {'label': f"[ {param['number']} ] {param['name']}", 'value': param['id']}
                     for param in parameters
                 ]
 
-                return param_options, False, None, False, False, "", "", True
+                param_store = {param['id']:param['name'] for param in parameters}
+
+
+                return param_options, False, None, False, False, "", "", True, param_store
             error_msg = f"Ошибка загрузки параметров: {result.get('message', 'Неизвестная ошибка')}"
             logging.critical(error_msg)
-            return [], True, None, True, True, error_msg, "", True
+            return [], True, None, True, True, error_msg, "", True, {}
 
         except Exception as e:
             error_msg = f"Ошибка во время загрузки параметров: {str(e)}"
             logging.critical(error_msg)
-            return [], True, None, True, True, error_msg, "", True
+            return [], True, None, True, True, error_msg, "", True, {}
 
     @app.callback(
         [Output('params-error-message', 'children', allow_duplicate=True),
@@ -238,12 +240,13 @@ def register_correlation_callbacks(app):
          State('auth-session-store', 'data'),
          State('start-time-select', 'value'),
          State('end-time-select', 'value'),
-         State('utc-select', 'value')],
+         State('utc-select', 'value'),
+         State('parameters-store', 'data')],
         prevent_initial_call=True
     )
     def calculate_correlation(n_clicks, object_id, selected_params,
                               start_date, end_date, method, auth_data, start_time,
-                              end_time, utc_input):
+                              end_time, utc_input, parameters_store):
         """Основная функция расчета корреляции с прогресс-баром"""
         global global_error, global_results, global_matrix, global_plot, progress_values_queue, progress_statuses_queue
 
@@ -254,7 +257,8 @@ def register_correlation_callbacks(app):
             start_date,
             end_date,
             method,
-            auth_data
+            auth_data,
+            parameters_store
         ]):
             return no_update, no_update, no_update, {'display': 'none'}
 
@@ -275,9 +279,11 @@ def register_correlation_callbacks(app):
         global_plot = None
         global_error = None
 
+        params_dict = {param:parameters_store.get(param) for param in selected_params}
+
         calc_correlation(
             object_id,
-            selected_params,
+            params_dict,
             start_date,
             end_date,
             method,
@@ -293,7 +299,7 @@ def register_correlation_callbacks(app):
 
     def calc_correlation(
             object_id,
-            selected_params,
+            params_dict,
             start_date,
             end_date,
             method,
@@ -309,7 +315,7 @@ def register_correlation_callbacks(app):
             progress_statuses_queue.put("Получение данных...")
             parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
                 object_id=object_id,
-                params=','.join(selected_params),
+                params=','.join(params_dict.keys()),
                 dt_start=start_date,
                 dt_finish=end_date,
                 t_start=start_time,
@@ -329,12 +335,8 @@ def register_correlation_callbacks(app):
                 global_error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
                 return
 
-            logging.info(f"Количество параметров в хранилище: {len(parameter_service.parameters_data)}")
-            selected_params_names = [parameter_service.get_parameter_by_id(par) for par in selected_params]
-            logging.info(f"Получены названия параметров: {[name for name in selected_params_names]}")
-
             # Подготавливаем данные
-            aligned_df = prepare_historical_data(result)
+            aligned_df = prepare_historical_data(result, params_dict)
             progress_values_queue.put(40)
             progress_statuses_queue.put("Вычисление матрицы корреляции...")
 
@@ -351,14 +353,14 @@ def register_correlation_callbacks(app):
             logging.info("Вычисление корреляционной матрицы")
 
             # Рассчитываем матрицу корреляции
-            corr_matrix = calculate_correlation_matrix(aligned_df[selected_params_names], method)
+            corr_matrix = calculate_correlation_matrix(aligned_df[params_dict.values()], method)
 
             logging.info("Построение отчета")
 
             # Генерируем отчет
             date_range_str = f"{start_date} - {end_date}"
             report = generate_correlation_report(corr_matrix, method, len(aligned_df),
-                                                 date_range_str, selected_params_names)
+                                                 date_range_str, params_dict.values())
 
             logging.info("Отображение корреляционной матрицы")
             heatmap_fig = create_correlation_heatmap(corr_matrix)
@@ -367,7 +369,7 @@ def register_correlation_callbacks(app):
             # Формируем результаты
             logging.info("Вывод результатов")
 
-            global_results = create_results_display(report, object_id, selected_params_names, aligned_df)
+            global_results = create_results_display(report, object_id, params_dict.values(), aligned_df)
             global_matrix = create_matrix_display(heatmap_fig)
 
             progress_values_queue.put(100)

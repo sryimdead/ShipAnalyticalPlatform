@@ -10,10 +10,8 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-from services.parameter_service import parameter_service
 
-
-def prepare_historical_data(api_response: Dict[str, Any]) -> Optional[pd.DataFrame]:
+def prepare_historical_data(api_response: Dict[str, Any], params_dict: Dict) -> Optional[pd.DataFrame]:
     """Подготовка данных из API ответа в DataFrame"""
     try:
         data = api_response.get('data', {}).get('result', {})
@@ -81,7 +79,7 @@ def prepare_historical_data(api_response: Dict[str, Any]) -> Optional[pd.DataFra
         columns = []
         for column in df.columns:
             if column != 'timestamp':
-                column = parameter_service.get_parameter_by_id(column)
+                column = params_dict.get(column)
             columns.append(column)
         df.columns = columns
         return align_time_series_data(df)

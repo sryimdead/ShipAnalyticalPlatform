@@ -61,7 +61,7 @@ def create_results_display(report: Dict[str, Any], object_id: str,
             {'Статистика': 'Слабые корреляции', 'Значение': len(weak_corr)}
         ]
 
-        object_name = objects_service.get_object_by_id(object_id).get('name')
+        object_name = object_id
     except Exception as e:
         logging.error(f"Ошибка расчета результатов корреляции: {str(e)}")
         return html.Div()
