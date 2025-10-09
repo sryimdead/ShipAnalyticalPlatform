@@ -13,8 +13,6 @@ from dash import (
 
 from config import Config
 from services.api_client import ParamsAPIClient
-from services.objects_service import objects_service
-from services.parameter_service import parameter_service
 from utils.regression_utils.cloud_regression_util import calc_cloud_regression
 
 
@@ -23,15 +21,16 @@ def register_cloud_regression_callbacks(app):
         [Output('cloud-regression-object-select', 'options'),
          Output('cloud-regression-object-select', 'value')],
         Input('url', 'pathname'),
-        State('auth-session-store', 'data')
+        State('auth-session-store', 'data'),
+        State('global-objects-store', 'data'),
     )
-    def load_objects_on_cloud_regression_page(pathname, auth_data):
+    def load_objects_on_cloud_regression_page(pathname, auth_data, objects_store):
         if pathname == '/regression/v1' and auth_data and auth_data.get('session_id'):
-            ships = objects_service.get_ships()
+            ships = objects_store['ships']
 
             if ships:
                 options = [
-                    {'label': f"{ship['name']} (ID: {ship['id']})", 'value': ship['id']}
+                    {'label': f"{ships.get(ship)['name']} (ID: {ship})", 'value': ship}
                     for ship in ships
                 ]
                 return options, None
@@ -44,14 +43,15 @@ def register_cloud_regression_callbacks(app):
         [Output('cloud-regression-params-select', 'options'),
          Output('cloud-regression-params-select', 'disabled'),
          Output('cloud-regression-params-select', 'value'),
-         Output('object-loading-spinner', 'children', allow_duplicate=True)],
+         Output('object-loading-spinner', 'children', allow_duplicate=True),
+         Output('parameters-store', 'data', allow_duplicate=True)],
         Input('cloud-regression-object-select', 'value'),
         State('auth-session-store', 'data'),
         prevent_initial_call=True
     )
     def load_cloud_object_parameters(object_id, auth_data):
         if not object_id or not auth_data or not auth_data.get('session_id'):
-            return [], True, None, ""
+            return [], True, None, "", {}
 
         try:
             object_client = ParamsAPIClient(f"{Config.BASE_URL}{Config.PARAMS_URL.format(object_id=object_id)}")
@@ -62,21 +62,23 @@ def register_cloud_regression_callbacks(app):
 
             if result['success']:
                 parameters = result['data']['result'].get('data', {})
-                parameter_service.set_parameters_data(parameters)
+
                 param_options = [
                     {'label': f"[ {param['number']} ] {param['name']}", 'value': param['id']}
                     for param in parameters
                 ]
 
+                param_store = {param['id']: param['name'] for param in parameters}
+
                 # Активируем все элементы управления
-                return param_options, False, None, ""
+                return param_options, False, None, "", param_store
             else:
                 error_msg = f"Ошибка загрузки параметров: {result.get('message', 'Неизвестная ошибка')}"
-                return [], True, None, error_msg
+                return [], True, None, error_msg, {}
 
         except Exception as e:
             error_msg = f"Ошибка: {str(e)}"
-            return [], True, None, error_msg
+            return [], True, None, error_msg, {}
 
 
     @app.callback(
@@ -144,12 +146,14 @@ def register_cloud_regression_callbacks(app):
          State('cloud-regression-params-select', 'value'),
          State({'type': 'interval', 'index': ALL}, 'start_date'),
          State({'type': 'interval', 'index': ALL}, 'end_date'),
-         State('auth-session-store', 'data')]
+         State('auth-session-store', 'data'),
+         State('parameters-store', 'data')]
     )
-    def calculate_cloud_regression(n_clicks, object_id, selected_params, starts, ends, auth_data):
+    def calculate_cloud_regression(n_clicks, object_id, selected_params, starts, ends, auth_data, parameters_store):
         if n_clicks is None:
             return no_update
 
         dt_starts = [datetime.strptime(start, "%Y-%m-%d") for start in starts]
         dt_ends = [datetime.strptime(end, "%Y-%m-%d") for end in ends]
-        return calc_cloud_regression(object_id, selected_params, dt_starts, dt_ends, auth_data)
+        params_dict = {par:parameters_store.get(par) for par in selected_params}
+        return calc_cloud_regression(object_id, params_dict, dt_starts, dt_ends, auth_data)

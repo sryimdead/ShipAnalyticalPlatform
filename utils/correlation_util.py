@@ -19,7 +19,6 @@ from dash import (
     dash_table,
 )
 
-from services.objects_service import objects_service
 
 
 def create_results_display(report: Dict[str, Any], object_id: str,

@@ -11,13 +11,12 @@ from dash import (
 from config import Config
 from utils.base_util import prepare_historical_data, filter_non_unique_data
 from services.api_client import ParameterDataAPIClient
-from services.parameter_service import parameter_service
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 
 def calc_confidence_interval(
         object_id,
-        selected_params,
+        parameters_dict,
         dt_start,
         dt_finish,
         confidence,
@@ -25,7 +24,7 @@ def calc_confidence_interval(
 ):
     parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
         object_id=object_id,
-        params=','.join(selected_params),
+        params=','.join(parameters_dict.keys()),
         dt_start=dt_start.strftime("%Y-%m-%d"),
         dt_finish=dt_finish.strftime("%Y-%m-%d"),
         t_start=dt_start.strftime("%H:%M:%S"),
@@ -38,16 +37,16 @@ def calc_confidence_interval(
     if result['success']:
         param1_data = False
         param2_data = False
-        historical_df = prepare_historical_data(result)
+        historical_df = prepare_historical_data(result, parameters_dict)
         if historical_df is None:
             return dbc.Alert("Данные отсутствуют", color="warning")
 
         dframe = filter_non_unique_data(historical_df)
 
-        for param_data in dframe[f'{parameter_service.get_parameter_by_id(selected_params[0])}']:
+        for param_data in dframe[f'{parameters_dict.get(parameters_dict.keys()[0])}']:
             if param_data != 0:
                 param1_data = True
-        for param_data in dframe[f'{parameter_service.get_parameter_by_id(selected_params[1])}']:
+        for param_data in dframe[f'{parameters_dict.get(parameters_dict.keys()[1])}']:
             if param_data != 0:
                 param2_data = True
         if param1_data and param2_data:

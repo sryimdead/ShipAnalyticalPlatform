@@ -11,13 +11,12 @@ import dash_bootstrap_components as dbc
 from config import Config
 from utils.base_util import prepare_historical_data, filter_non_unique_data
 from services.api_client import ParameterDataAPIClient
-from services.parameter_service import parameter_service
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 
 def calc_cloud_regression(
         object_id,
-        selected_params,
+        params_dict,
         starts,
         ends,
         auth_data
@@ -27,7 +26,7 @@ def calc_cloud_regression(
     for start, end in zip(starts, ends):
         parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
             object_id=object_id,
-            params=','.join(selected_params),
+            params=','.join(params_dict.keys()),
             dt_start=start.strftime("%Y-%m-%d"),
             dt_finish=end.strftime("%Y-%m-%d"),
             t_start=start.strftime("%H:%M:%S"),
@@ -40,17 +39,17 @@ def calc_cloud_regression(
         if result['success']:
             param1_data = False
             param2_data = False
-            historical_df = prepare_historical_data(result)
+            historical_df = prepare_historical_data(result, params_dict)
             if historical_df is None:
                 logging.critical(f"Нет данных за период {start}:{end}")
                 continue
 
             dframe = filter_non_unique_data(historical_df)
 
-            for param_data in dframe[f'{parameter_service.get_parameter_by_id(selected_params[0])}']:
+            for param_data in dframe[f'{params_dict.get(params_dict.keys()[0])}']:
                 if param_data != 0:
                     param1_data = True
-            for param_data in dframe[f'{parameter_service.get_parameter_by_id(selected_params[1])}']:
+            for param_data in dframe[f'{params_dict.get(params_dict.keys()[1])}']:
                 if param_data != 0:
                     param2_data = True
             if param1_data and param2_data:

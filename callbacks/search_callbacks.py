@@ -10,7 +10,6 @@ from dash import (
     html,
     no_update,
     dash_table,
-    callback_context,
 )
 
 from config import Config

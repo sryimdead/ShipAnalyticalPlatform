@@ -12,13 +12,12 @@ import dash_bootstrap_components as dbc
 from config import Config
 from utils.base_util import prepare_historical_data, filter_non_unique_data, create_scatter_plot
 from services.api_client import ParameterDataAPIClient
-from services.parameter_service import parameter_service
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 
 def calc_step_regression(
         object_id: int,
-        selected_params,
+        params_dict,
         dt_start: datetime,
         dt_step: int,
         periods: int,
@@ -40,7 +39,7 @@ def calc_step_regression(
 
         parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
             object_id=object_id,
-            params=','.join(selected_params),
+            params=','.join(params_dict.keys()),
             dt_start=date_start,
             dt_finish=date_finish,
             t_start=time_start,
@@ -53,16 +52,16 @@ def calc_step_regression(
         if result['success']:
             param1_data = False
             param2_data = False
-            historical_df = prepare_historical_data(result)
+            historical_df = prepare_historical_data(result, params_dict)
             if historical_df is None:
                 continue
 
             dframe = filter_non_unique_data(historical_df)
 
-            for param_data in dframe[f'{parameter_service.get_parameter_by_id(selected_params[0])}']:
+            for param_data in dframe[f'{params_dict.get(params_dict.keys()[0])}']:
                 if param_data != 0:
                     param1_data = True
-            for param_data in dframe[f'{parameter_service.get_parameter_by_id(selected_params[1])}']:
+            for param_data in dframe[f'{params_dict.get(params_dict.keys()[1])}']:
                 if param_data != 0:
                     param2_data = True
             if param1_data and param2_data:
@@ -74,10 +73,10 @@ def calc_step_regression(
     if not len(dframes):
         logging.critical("Пустые данные по всем периодам")
         return dbc.Alert("Данные отсутствуют", color="warning")
-    return get_step_regression_plot(dframes, time_intervals, selected_params)
+    return get_step_regression_plot(dframes, time_intervals, params_dict)
 
 
-def get_step_regression_plot(dframes: List[pd.DataFrame], time_intervals: List[str], selected_params: List[str]):
+def get_step_regression_plot(dframes: List[pd.DataFrame], time_intervals: List[str], selected_params: Dict):
     if not dframes:
         logging.critical("Построение графика с пустыми данными")
         return html.Div([
@@ -89,9 +88,9 @@ def get_step_regression_plot(dframes: List[pd.DataFrame], time_intervals: List[s
 
 
 
-def create_plotly_figure(dframes, time_intervals, selected_params):
+def create_plotly_figure(dframes, time_intervals, params_dict):
     fig = go.Figure()
-    selected_params = [parameter_service.get_parameter_by_id(param) for param in selected_params]
+    selected_params = params_dict.values()
     any_regression = []
     # Создаем цветовую палитру
     colors = px.colors.qualitative.Plotly
