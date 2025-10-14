@@ -13,7 +13,7 @@ from dash import (
 )
 
 from config import Config
-from services.api_client import SearchAPIClient
+from services.api_client import api_client
 
 
 def register_search_callbacks(app):
@@ -70,10 +70,8 @@ def load_objects_data(auth_data):
         return no_update
 
     try:
-        search_client = SearchAPIClient(f"{Config.BASE_URL}{Config.SEARCH_URL}")
-        search_client.set_session_id(auth_data['session_id'])
-
-        result = search_client.search_objects()
+        api_client.set_session_id(auth_data['session_id'])
+        result = api_client.get(Config.SEARCH_URL)
         logging.info("Начат поиск объектов")
 
         if result['success']:

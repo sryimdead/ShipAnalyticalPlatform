@@ -4,16 +4,16 @@ from typing import Any, Dict
 
 from config import Config
 
-from services.api_client import AuthAPIClient
+from services.api_client import api_client
 
 
 class AuthService:
     def __init__(self):
-        self.api_client = AuthAPIClient(f"{Config.BASE_URL}{Config.AUTH_URL}")
+        self.api_client = api_client
 
     def authenticate(self, username: str, password: str) -> Dict[str, Any]:
         """Аутентификация пользователя"""
-        result = self.api_client.login(username, password)
+        result = self.api_client.post(username, password, Config.AUTH_URL)
 
         if result['success']:
             logging.info("Успешная авторизация")

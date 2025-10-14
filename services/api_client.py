@@ -1,19 +1,17 @@
 # Базовый клиент для работы с API
 import json
 import logging
-from datetime import datetime
 from typing import (
     Any,
-    Dict,
-    Optional,
+    Dict
 )
-
+from config import Config
 import requests
 
 
 class APIClient:
-    def __init__(self, base_url: str = ""):
-        self.base_url = base_url
+    def __init__(self):
+        self.base_url = Config.BASE_URL
         self.session = requests.Session()
         self.timeout = 10
         self.session_id = None  # Храним session_id
@@ -72,9 +70,7 @@ class APIClient:
                 'status_code': getattr(e.response, 'status_code', None) if hasattr(e, 'response') else None
             }
 
-
-class AuthAPIClient(APIClient):
-    def login(self, username: str, password: str) -> Dict[str, Any]:
+    def post(self, username: str, password: str, endpoint: str) -> Dict[str, Any]:
         """Авторизация пользователя"""
         form_data = {
             "username": f"{username}",
@@ -83,7 +79,7 @@ class AuthAPIClient(APIClient):
 
         result = self._make_request(
             'POST',
-            '',  # Добавляем endpoint
+            endpoint,  # Добавляем endpoint
             data=json.dumps(form_data),
             headers={
                 'Content-Type': 'application/json',
@@ -98,40 +94,15 @@ class AuthAPIClient(APIClient):
 
         return result
 
-
-class SearchAPIClient(APIClient):
-    def search_objects(self) -> Dict[str, Any]:
+    def get(self, endpoint) -> Dict[str, Any]:
         """Поиск объектов с передачей session_id в заголовках"""
         return self._make_request(
             'GET',
-            '',  # Endpoint для поиска
+            endpoint,  # Endpoint для поиска
             headers={
                 'Accept': 'application/json',
                 'Cookie': f'session={self.session_id};',
             }
         )
 
-class ParamsAPIClient(APIClient):
-    def get_object_parameters(self) -> Dict[str, Any]:
-        """Получение параметров конкретного объекта"""
-        return self._make_request(
-            'GET',
-            '',
-            headers={
-                'Accept': 'application/json',
-                'Cookie': f'session={self.session_id};',
-            }
-        )
-
-class ParameterDataAPIClient(APIClient):
-    def get_object_historical_data(self) -> Dict[str, Any]:
-        """Получение исторических данных объекта по параметрам и датам"""
-
-        return self._make_request(
-            'GET',
-            '',
-            headers={
-                'Accept': 'application/json',
-                'Cookie': f'session={self.session_id};',
-            }
-        )
+api_client = APIClient()

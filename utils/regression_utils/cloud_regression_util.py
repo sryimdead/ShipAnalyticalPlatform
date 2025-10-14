@@ -10,7 +10,7 @@ import dash_bootstrap_components as dbc
 
 from config import Config
 from utils.base_util import prepare_historical_data, filter_non_unique_data
-from services.api_client import ParameterDataAPIClient
+from services.api_client import api_client
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 
@@ -24,7 +24,9 @@ def calc_cloud_regression(
     logging.info("Начало построения облачной регрессии")
     dframes = []
     for start, end in zip(starts, ends):
-        parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
+        api_client.set_session_id(auth_data['session_id'])
+
+        result = api_client.get(Config.PARAM_DATA_URL.format(
             object_id=object_id,
             params=','.join(params_dict.keys()),
             dt_start=start.strftime("%Y-%m-%d"),
@@ -32,10 +34,8 @@ def calc_cloud_regression(
             t_start=start.strftime("%H:%M:%S"),
             t_finish=end.strftime("%H:%M:%S"),
             utc="10800"
-        )}")
-        parameters_data.set_session_id(auth_data['session_id'])
+        ))
 
-        result = parameters_data.get_object_historical_data()
         if result['success']:
             params_data = False
 
@@ -88,7 +88,6 @@ def get_regression_clouds(dframes: List[pd.DataFrame]):
         x = clean_df[x_col].values
         y = clean_df[y_col].values
 
-        # Строим линейную регрессию
         model_name, model, x_range, y_pred = find_optimal_model(x, y)
 
         # Сохраняем временной интервал для этого набора данных

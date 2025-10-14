@@ -10,7 +10,7 @@ from dash import (
 
 from config import Config
 from utils.base_util import prepare_historical_data, filter_non_unique_data
-from services.api_client import ParameterDataAPIClient
+from services.api_client import api_client
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 
@@ -22,7 +22,8 @@ def calc_confidence_interval(
         confidence,
         auth_data
 ):
-    parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
+    api_client.set_session_id(auth_data['session_id'])
+    result = api_client.get(Config.PARAM_DATA_URL.format(
         object_id=object_id,
         params=','.join(parameters_dict.keys()),
         dt_start=dt_start.strftime("%Y-%m-%d"),
@@ -30,10 +31,10 @@ def calc_confidence_interval(
         t_start=dt_start.strftime("%H:%M:%S"),
         t_finish=dt_finish.strftime("%H:%M:%S"),
         utc="10800"
-    )}")
-    parameters_data.set_session_id(auth_data['session_id'])
+    ))
+
     data = []
-    result = parameters_data.get_object_historical_data()
+
     if result['success']:
         params_data = False
         historical_df = prepare_historical_data(result, parameters_dict)
@@ -58,10 +59,7 @@ def create_confidence_plot(data, confidence):
     if data is None or len(data) < 2:
         return html.Div("Недостаточно данных для построения графика")
 
-    # Получаем названия параметров (исключая timestamp)
     params = [col for col in data.columns if col != 'timestamp']
-    if len(params) < 2:
-        return html.Div("Необходимо как минимум два параметра для анализа")
 
     x_param, y_param = params[0], params[1]
 

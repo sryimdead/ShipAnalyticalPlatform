@@ -9,6 +9,7 @@ from dash import (
     html,
 )
 
+from callbacks.regression_callbacks.state_regression_callbacks import register_state_regression_callbacks
 from config import Config
 from components.login_form import create_login_form
 from callbacks.auth_callbacks import register_auth_callbacks
@@ -21,8 +22,6 @@ from callbacks.regression_callbacks.confidence_interval_callbacks import (
     register_confidence_interval_callbacks,
 )
 from logger import Logger
-
-
 
 cache = diskcache.Cache("./cache")
 background_callback_manager = DiskcacheManager(cache)
@@ -61,6 +60,7 @@ register_correlation_callbacks(app)
 register_step_regression_callbacks(app)
 register_cloud_regression_callbacks(app)
 register_confidence_interval_callbacks(app)
+register_state_regression_callbacks(app)
 
 
 

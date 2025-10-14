@@ -14,6 +14,7 @@ from components.login_form import create_login_form
 from components.objects_layout import create_objects_page
 from components.correlation_layout import create_correlation_page
 from components.regression_layouts.main_layout import create_regression_page
+from components.regression_layouts.state_layout import create_state_regression_page
 from components.regression_layouts.step_layout import create_step_regression_page
 from components.regression_layouts.cloud_layout import create_cloud_regression_page
 from components.regression_layouts.confidence_layout import create_confidence_interval_page
@@ -47,6 +48,8 @@ def register_layout_callbacks(app):
             return create_cloud_regression_page()
         elif pathname == '/regression/v2':
             return create_confidence_interval_page()
+        elif pathname == '/regression/v3':
+            return create_state_regression_page()
         elif pathname == '/correlation':
             return create_correlation_page()
         elif pathname == '/profile':

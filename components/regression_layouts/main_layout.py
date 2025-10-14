@@ -24,6 +24,8 @@ def create_regression_page():
                     dbc.Card([
                         dbc.CardBody([
                             dbc.ButtonGroup([
+                                dbc.Button("Регрессия по состояниям", href="/regression/v3", color="primary",
+                                           className="me-2"),
                                 dbc.Button("Пошаговая регрессия", href="/regression/v0", color="primary", className="me-2"),
                                 dbc.Button("Облачная регрессия", href="/regression/v1", color="primary", className="me-2"),
                                 dbc.Button("Доверительный интервал", href="/regression/v2", color="primary", className="me-2"),

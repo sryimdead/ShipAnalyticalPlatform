@@ -14,7 +14,7 @@ from dash import (
 
 from config import Config
 from utils.base_util import prepare_historical_data
-from services.api_client import ParamsAPIClient, ParameterDataAPIClient
+from services.api_client import api_client
 from utils.correlation_util import (
     create_matrix_display,
     create_results_display,
@@ -78,12 +78,10 @@ def register_correlation_callbacks(app):
             return [], True, "Сначала выберите объект", True, True, "", "", True, {}
 
         try:
-            object_client = ParamsAPIClient(f"{Config.BASE_URL}{Config.PARAMS_URL.format(object_id=object_id)}")
-            object_client.set_session_id(auth_data['session_id'])
-
+            api_client.set_session_id(auth_data['session_id'])
             # Получаем параметры объекта
             logging.info(f"Запрос на параметры для {object_id}")
-            result = object_client.get_object_parameters()
+            result = api_client.get(Config.PARAMS_URL.format(object_id=object_id))
 
             if result['success']:
                 parameters = result['data']['result'].get('data', {})
@@ -260,8 +258,8 @@ def register_correlation_callbacks(app):
     ):
 
         try:
-
-            parameters_data = ParameterDataAPIClient(f"{Config.BASE_URL}{Config.DATA_URL.format(
+            api_client.set_session_id(auth_data['session_id'])
+            result = api_client.get(Config.PARAM_DATA_URL.format(
                 object_id=object_id,
                 params=','.join(params_dict.keys()),
                 dt_start=start_date,
@@ -269,11 +267,7 @@ def register_correlation_callbacks(app):
                 t_start=start_time,
                 t_finish=end_time,
                 utc=utc_input
-            )}")
-            parameters_data.set_session_id(auth_data['session_id'])
-
-
-            result = parameters_data.get_object_historical_data()
+            ))
 
             if not result['success']:
                 logging.critical("Ошибка при запросе данных параметров")

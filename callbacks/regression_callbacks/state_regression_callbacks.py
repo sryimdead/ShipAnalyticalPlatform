@@ -1,0 +1,377 @@
+import logging
+from datetime import datetime
+from typing import List
+
+from dash import no_update, Output, State, Input, html, ALL, callback_context
+import dash_bootstrap_components as dbc
+
+from components.regression_layouts.state_layout import create_state_modeset_card, create_state_range_picker
+from config import Config
+from services.api_client import api_client
+from utils.regression_utils.state_regression_util import calc_state_regression
+
+
+def register_state_regression_callbacks(app):
+    @app.callback(
+        [Output('state-regression-object-select', 'options'),
+         Output('state-regression-object-select', 'value')],
+        Input('url', 'pathname'),
+        [State('auth-session-store', 'data'),
+         State('global-objects-store', 'data')]
+    )
+    def load_objects_on_state_regression_page(pathname, auth_data, objects_data):
+        if pathname == '/regression/v3' and auth_data and auth_data.get('session_id'):
+            ships = objects_data['ships']
+            logging.info(f"Число судов: {len(ships)}")
+            if ships:
+                options = [
+                    {'label': f"{ships.get(ship)['name']} (ID: {ship})", 'value': ship}
+                    for ship in ships
+                ]
+                return options, None
+
+            return [], None
+
+        return no_update, no_update
+
+    @app.callback(
+        [Output('state-regression-params-select', 'options'),
+         Output('state-regression-params-select', 'disabled'),
+         Output('parameters-store', 'data', allow_duplicate=True)],
+        Input('state-regression-object-select', 'value'),
+        State('auth-session-store', 'data'),
+        prevent_initial_call=True
+    )
+    def load_parameters_on_state_regression_page(object_id, auth_data):
+        if not object_id or not auth_data or not auth_data.get('session_id'):
+            return [], True, {}
+
+        try:
+            logging.info(f"Запрос на параметры для {object_id}")
+
+            api_client.set_session_id(auth_data['session_id'])
+            result = api_client.get(f"{Config.PARAMS_URL.format(object_id=object_id)}")
+
+            if result['success']:
+                parameters = result['data']['result'].get('data', {})
+                logging.info(f"Успешный ответ. Число параметров: {len(parameters)}")
+
+                param_options = [
+                    {'label': f"[ {param['number']} ] {param['name']}", 'value': param['id']}
+                    for param in parameters
+                ]
+
+                param_store = {param['id']: param['name'] for param in parameters}
+
+                return param_options, False, param_store
+
+            else:
+                raise Exception(f"Ошибка загрузки параметров: {result.get('message', 'Неизвестная ошибка')}")
+
+
+        except Exception as e:
+            raise Exception(f"Ошибка во время загрузки параметров: {e}")
+
+    @app.callback(
+        [Output('state-regression-params-error-message', 'children'),
+         Output('state-regression-date-select', 'disabled')],
+        Input('state-regression-params-select', 'value')
+    )
+    def validate_params(selected_params):
+        if not selected_params or len(selected_params) != 2:
+            error_message = html.Span(
+                "⚠️ Выберите ровно 2 параметра",
+                style={'fontWeight': 'bold'}
+            )
+            return error_message, True
+
+        success_message = html.Span(
+            f"✅ Выбрано 2 параметра",
+            style={'color': 'green', 'fontWeight': 'bold'}
+        )
+        return success_message, False
+
+    @app.callback(
+        Output('state-regression-modeset', 'children'),
+        Input('state-regression-date-select', 'start_date'),
+        Input('state-regression-date-select', 'end_date')
+    )
+    def validate_date_range(start_date, end_date):
+        if not start_date or not end_date:
+            return None
+        return create_state_modeset_card()
+
+    @app.callback(
+        [Output('state-select', 'options'),
+         Output('state-select', 'disabled'),
+         Output('strict-switch', 'disabled'),
+         Output('states-store', 'data')],
+        Input('states-switch', 'value'),
+        [State('state-regression-object-select', 'value'),
+        State('auth-session-store', 'data')]
+    )
+    def load_states(states_switch, object_id, auth_data):
+        if not states_switch:
+            return [], True, True, []
+
+        logging.info(f"Запрос на параметры для {object_id}")
+
+        api_client.set_session_id(auth_data['session_id'])
+        result = api_client.get(f"{Config.STATES_URL.format(object_id=object_id)}")
+        if not result['success']:
+            raise Exception(f"Ошибка получения состояний объекта: {result['status_code']}")
+
+        states_list = result.get('data').get('result').get('data')
+
+        states_options = [
+            {'label': f"[ {state['number']} ] {state['name']}", 'value': state['id']}
+            for state in states_list
+        ]
+
+        states_store = {state['id'] : state['name'] for state in states_list}
+
+
+        return states_options, False, False, states_store
+
+
+    @app.callback(
+        [Output("state-regression-ranges-picker", 'children'),
+         Output('facts-store', 'data', allow_duplicate=True),
+         Output('state-choice', 'data')],
+        Input('state-select', 'value'),
+        [State('state-regression-object-select', 'value'),
+         State('state-regression-date-select', 'start_date'),
+         State('state-regression-date-select', 'end_date'),
+         State('auth-session-store', 'data'),
+         State('states-store', 'data')],
+        prevent_initial_call=True
+    )
+    def load_state_facts(state_id, object_id, dt_start, dt_finish, auth_data, states_store):
+        if not all([state_id, object_id, dt_start, dt_finish, auth_data, states_store]):
+            return None, 0, None
+
+        api_client.set_session_id(auth_data['session_id'])
+        result = api_client.get(Config.STATES_DATA_URL.format(
+            object_id=object_id,
+            dt_start=dt_start,
+            t_start="00:00:00",
+            dt_finish=dt_finish,
+            t_finish="00:00:00",
+            states=state_id,
+            utc=0
+        ))
+
+        if not result['success']:
+            raise Exception(f"Ошибка получения фактов состояния {state_id}: {result['status_code']}")
+
+        state_facts = result['data']['result'][state_id]
+        facts_data = []
+
+        local_id = 0
+
+        for fact in state_facts:
+
+            start = datetime.fromtimestamp(fact['start']/1000)
+            finish = datetime.fromtimestamp(fact['finish'] / 1000)
+            facts_data.append({
+                'id' : local_id,
+                'start' : start,
+                'finish' : finish,
+                'used' : False,
+            })
+
+            local_id+=1
+
+        choosed_state = states_store.get(state_id)
+
+        return create_state_range_picker(len(facts_data)), facts_data, choosed_state
+
+    @app.callback(
+        [Output({'type': 'fact', 'index': ALL}, 'value'),
+        Output('facts-store', 'data', allow_duplicate=True),
+         Output('all-facts-picked', 'data')],
+        Input('pick-all-facts', 'value'),
+        [State({'type': 'fact', 'index': ALL}, 'value'),
+        State('facts-store', 'data'),
+         State('all-facts-picked', 'data')],
+        prevent_initial_call=True
+    )
+    def pick_all_facts(is_picked, fact_values, facts_data, all_picked):
+        if not fact_values:
+            return [], facts_data, all_picked
+
+        if all_picked == is_picked:
+            return fact_values, facts_data, all_picked
+
+        for fact in facts_data:
+            fact['used'] = is_picked
+
+        return [is_picked] * len(fact_values), facts_data, is_picked
+
+    @app.callback(
+        Output('facts-store', 'data', allow_duplicate=True),
+        Input({'type': 'fact', 'index': ALL}, 'value'),
+         State('facts-store', 'data'),
+        prevent_initial_call=True
+    )
+    def update_picked_fact(fact_values, facts_data):
+        ctx = callback_context
+        if not ctx.triggered:
+            return no_update
+
+        if len(ctx.triggered) > 1:
+            return no_update
+
+        triggered_prop = ctx.triggered[0]['prop_id']
+        if triggered_prop == '.':
+            return no_update
+
+        triggered_id_str = triggered_prop.split('.')[0]
+        try:
+            triggered_id = eval(triggered_id_str)
+            triggered_index = triggered_id['index']
+        except:
+            return no_update
+
+
+        for fact in facts_data:
+            if fact['id'] == triggered_index:
+                fact['used'] = not fact['used']
+                break
+
+        return facts_data
+
+
+    @app.callback(
+        Output("current-page-content", "children"),
+        Input("facts-pagination", "active_page"),
+        [State('facts-store', 'data'),
+         State('all-facts-picked', 'data')]
+    )
+    def update_page_content(active_page, all_facts_data, all_picked):
+        if active_page is None:
+            active_page = 1
+
+        facts_per_page = 5
+        start_idx = (active_page - 1) * facts_per_page
+        end_idx = start_idx + facts_per_page
+
+        current_facts_data = all_facts_data[start_idx:end_idx]
+        facts_switches = [
+            html.Div([
+                dbc.Switch(
+                    id={'type': 'fact', 'index': fact['id']},
+                    value=fact['used'],
+                    label=f"{fact['start']} - {fact['finish']}",
+                    className="mt-2"
+                )
+            ])
+        for fact in current_facts_data]
+
+        return dbc.CardBody([
+            html.Div([
+                dbc.Switch(
+                    id="pick-all-facts",
+                    value=all_picked,
+                    label=f"Выбрать все",
+                    className="mt-2"
+                )
+            ]),
+            dbc.Form(facts_switches)
+        ])
+
+
+    @app.callback(
+        Output('using-state', 'data'),
+        Input('states-switch', 'value'),
+    )
+    def save_states_usage(using_state):
+        return using_state
+
+    @app.callback(
+        Output('strict-bounds', 'data'),
+        Input('strict-switch', 'value'),
+    )
+    def save_strict_bounds_usage(using_strict_bounds):
+        return using_strict_bounds
+
+
+    @app.callback(
+        Output('build-state-regression-btn', 'disabled'),
+        [Input('facts-store', 'data'),
+        Input('using-state', 'data')]
+    )
+    def validate(facts_data, using_states):
+        if not using_states:
+            return False
+        else:
+            any_fact = False
+            if not facts_data is None and facts_data != 0:
+                for fact in facts_data:
+                    if fact['used']:
+                        any_fact = True
+                        break
+
+        if any_fact:
+            return False
+
+        return True
+
+    @app.callback(
+        Output('state-regression-results', 'children'),
+        Input('build-state-regression-btn', 'n_clicks'),
+        [State('facts-store', 'data'),
+         State('using-state', 'data'),
+         State('strict-bounds', 'data'),
+         State('state-regression-object-select', 'value'),
+         State('state-regression-params-select', 'value'),
+         State('state-regression-date-select', 'start_date'),
+         State('state-regression-date-select', 'end_date'),
+         State('parameters-store', 'data'),
+         State('auth-session-store', 'data'),
+         State('state-choice', 'data')]
+    )
+    def calc_state_regression_results(
+            n_clicks,
+            facts_data,
+            using_states,
+            strict_bounds,
+            object_id,
+            selected_params,
+            start_date,
+            end_date,
+            parameter_store,
+            auth_data,
+            state_info = None
+    ):
+        if n_clicks is None or not all([
+            object_id,
+            selected_params,
+            start_date,
+            end_date,
+            parameter_store,
+            auth_data
+        ]):
+            return no_update
+
+
+        params_dict = {par: parameter_store.get(par) for par in selected_params}
+        dt_start = datetime.strptime(start_date, "%Y-%m-%d")
+        dt_finish = datetime.strptime(end_date, "%Y-%m-%d")
+        used_facts = None
+        if using_states:
+            used_facts = [{
+                'start': datetime.strptime(fact['start'], "%Y-%m-%dT%H:%M:%S"),
+                'finish': datetime.strptime(fact['finish'], "%Y-%m-%dT%H:%M:%S"),
+            } for fact in facts_data if fact['used']]
+        return calc_state_regression(
+            used_facts,
+            using_states,
+            strict_bounds,
+            object_id,
+            params_dict,
+            dt_start,
+            dt_finish,
+            auth_data,
+            state_info
+        )

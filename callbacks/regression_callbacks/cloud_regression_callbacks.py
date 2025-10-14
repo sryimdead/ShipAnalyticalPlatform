@@ -13,7 +13,7 @@ from dash import (
 )
 
 from config import Config
-from services.api_client import ParamsAPIClient
+from services.api_client import api_client
 from utils.regression_utils.cloud_regression_util import calc_cloud_regression
 
 
@@ -55,11 +55,10 @@ def register_cloud_regression_callbacks(app):
             return [], True, None, "", {}
 
         try:
-            object_client = ParamsAPIClient(f"{Config.BASE_URL}{Config.PARAMS_URL.format(object_id=object_id)}")
-            object_client.set_session_id(auth_data['session_id'])
+            api_client.set_session_id(auth_data['session_id'])
 
             # Получаем параметры объекта
-            result = object_client.get_object_parameters()
+            result = api_client.get(Config.PARAMS_URL.format(object_id=object_id))
 
             if result['success']:
                 parameters = result['data']['result'].get('data', {})
