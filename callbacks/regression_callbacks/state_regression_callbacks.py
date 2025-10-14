@@ -32,6 +32,9 @@ def register_state_regression_callbacks(app):
 
             return [], None
 
+        else:
+            logging.critical(f'Неудачный запрос на объекты. {pathname}, {auth_data.get("session_id")}')
+
         return no_update, no_update
 
     @app.callback(
