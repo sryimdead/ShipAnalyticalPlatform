@@ -1,4 +1,5 @@
 import logging
+import os
 
 import diskcache
 import dash_bootstrap_components as dbc
@@ -23,7 +24,12 @@ from callbacks.regression_callbacks.confidence_interval_callbacks import (
 )
 from logger import Logger
 
-cache = diskcache.Cache("./cache")
+# Создаем уникальную директорию кэша для каждого воркера
+worker_id = os.environ.get('GUNICORN_WORKER_ID', '0')
+cache_dir = f"./cache/worker_{worker_id}"
+os.makedirs(cache_dir, exist_ok=True)
+
+cache = diskcache.Cache(cache_dir)
 background_callback_manager = DiskcacheManager(cache)
 
 app = Dash(
@@ -39,17 +45,12 @@ logging.basicConfig(
     datefmt='%Y-%m-%d %H:%M:%S'
 )
 
-# Получаем логгер Gunicorn
-gunicorn_logger = logging.getLogger('gunicorn.error')
-app.logger.handlers = gunicorn_logger.handlers
-app.logger.setLevel(gunicorn_logger.level)
-
 # Базовый layout с контейнером для контента
 app.layout = html.Div([
     dcc.Location(id='url', refresh=False),
     dcc.Store(id='auth-session-store', storage_type='session'),
-    dcc.Store(id='global-objects-store', storage_type='memory'),
-    dcc.Store(id='parameters-store', storage_type='memory'),
+    dcc.Store(id='global-objects-store', storage_type='session'),
+    dcc.Store(id='parameters-store', storage_type='session'),
     html.Div(id='page-content', children=create_login_form())
 ])
 
@@ -61,9 +62,6 @@ register_step_regression_callbacks(app)
 register_cloud_regression_callbacks(app)
 register_confidence_interval_callbacks(app)
 register_state_regression_callbacks(app)
-
-
-
 
 if __name__ == '__main__':
     with Logger():
