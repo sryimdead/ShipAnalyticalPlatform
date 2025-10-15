@@ -176,11 +176,13 @@ def register_state_regression_callbacks(app):
 
             start = datetime.fromtimestamp(fact['start']/1000)
             finish = datetime.fromtimestamp(fact['finish'] / 1000)
+            duration = (fact['finish'] - fact['start']) /1000
             facts_data.append({
                 'id' : local_id,
                 'start' : start,
                 'finish' : finish,
                 'used' : False,
+                'duration' : duration
             })
 
             local_id+=1
@@ -226,6 +228,7 @@ def register_state_regression_callbacks(app):
             return no_update
 
         triggered_prop = ctx.triggered[0]['prop_id']
+
         if triggered_prop == '.':
             return no_update
 
@@ -233,13 +236,14 @@ def register_state_regression_callbacks(app):
         try:
             triggered_id = eval(triggered_id_str)
             triggered_index = triggered_id['index']
+            new_value = ctx.triggered[0]['value']
         except:
             return no_update
 
 
         for fact in facts_data:
             if fact['id'] == triggered_index:
-                fact['used'] = not fact['used']
+                fact['used'] = new_value
                 break
 
         return facts_data

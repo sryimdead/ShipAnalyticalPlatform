@@ -1,9 +1,7 @@
 import logging
-from datetime import datetime
 
 from dash import html, dcc
 import plotly.graph_objects as go
-import plotly.express as px
 from plotly.subplots import make_subplots
 import colorsys
 
@@ -18,6 +16,7 @@ import pandas as pd
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 
+
 def calc_state_regression(
         states_data,
         using_states,
@@ -29,6 +28,7 @@ def calc_state_regression(
         auth_data,
         state_info
 ):
+
     if using_states:
         if strict_bounds:
             if date_start > states_data[0]['start']:
@@ -44,6 +44,7 @@ def calc_state_regression(
         return calc_regression_with_states(states_data, object_id, params_dict, date_start, date_finish, auth_data,
                                            state_info)
     return calc_base_regression(object_id, params_dict, date_start, date_finish, auth_data)
+
 
 
 def calc_regression_with_states(
@@ -93,7 +94,7 @@ def calc_regression_with_states(
 
 def get_unique_colors_for_groups(groups):
     """
-    Генерирует уникальные цвета для каждой группы, сохраняя оттенки:
+    Генерирует уникальные цвета для каждой группы:
     - Зеленые оттенки для in_state=True
     - Красные оттенки для in_state=False
     """
@@ -103,12 +104,12 @@ def get_unique_colors_for_groups(groups):
     state_groups = [df for df in groups if df['state'].values[0]]
     non_state_groups = [df for df in groups if not df['state'].values[0]]
 
-    # Генерируем оттенки зеленого для state_groups
+    # Генерируем уникальные оттенки зеленого для state_groups
     for i, df in enumerate(state_groups):
-        # От темно-зеленого к светло-зеленому
+        # Равномерно распределяем оттенки от темного к светлому
         hue = 120 / 360  # Зеленый в HSV
-        saturation = 0.8 + (i * 0.1) / len(state_groups)  # От 0.8 до 0.9
-        value = 0.5 + (i * 0.3) / len(state_groups)  # От 0.5 до 0.8
+        saturation = 0.7 + (i * 0.2) / max(len(state_groups), 1)  # От 0.7 до 0.9
+        value = 0.4 + (i * 0.4) / max(len(state_groups), 1)  # От 0.4 до 0.8
 
         # Конвертируем HSV в RGB, затем в HEX
         rgb = colorsys.hsv_to_rgb(hue, saturation, value)
@@ -119,7 +120,7 @@ def get_unique_colors_for_groups(groups):
         )
 
         # Более светлый оттенок для регрессии
-        rgb_light = colorsys.hsv_to_rgb(hue, saturation * 0.7, min(value + 0.2, 1.0))
+        rgb_light = colorsys.hsv_to_rgb(hue, saturation * 0.6, min(value + 0.3, 1.0))
         hex_light = '#{:02x}{:02x}{:02x}'.format(
             int(rgb_light[0] * 255),
             int(rgb_light[1] * 255),
@@ -128,12 +129,12 @@ def get_unique_colors_for_groups(groups):
 
         colors.append({'data': hex_color, 'regression': hex_light})
 
-    # Генерируем оттенки красного для non_state_groups
+    # Генерируем уникальные оттенки красного для non_state_groups
     for i, df in enumerate(non_state_groups):
-        # От темно-красного к светло-красному
+        # Равномерно распределяем оттенки от темного к светлому
         hue = 0 / 360  # Красный в HSV
-        saturation = 0.8 + (i * 0.1) / len(non_state_groups)  # От 0.8 до 0.9
-        value = 0.5 + (i * 0.3) / len(non_state_groups)  # От 0.5 до 0.8
+        saturation = 0.7 + (i * 0.2) / max(len(non_state_groups), 1)  # От 0.7 до 0.9
+        value = 0.4 + (i * 0.4) / max(len(non_state_groups), 1)  # От 0.4 до 0.8
 
         # Конвертируем HSV в RGB, затем в HEX
         rgb = colorsys.hsv_to_rgb(hue, saturation, value)
@@ -144,7 +145,7 @@ def get_unique_colors_for_groups(groups):
         )
 
         # Более светлый оттенок для регрессии
-        rgb_light = colorsys.hsv_to_rgb(hue, saturation * 0.7, min(value + 0.2, 1.0))
+        rgb_light = colorsys.hsv_to_rgb(hue, saturation * 0.6, min(value + 0.3, 1.0))
         hex_light = '#{:02x}{:02x}{:02x}'.format(
             int(rgb_light[0] * 255),
             int(rgb_light[1] * 255),
@@ -194,23 +195,37 @@ def create_state_regression_plots(dframe, states_data, state_info):
 
 
 def create_regression_figure(groups, x_col, y_col, state_name):
-    """Создает график регрессии для групп"""
+    """Оптимизированное создание графика регрессии"""
     fig = go.Figure()
     colors = get_unique_colors_for_groups(groups)
 
+    # Предварительная подготовка данных
+    traces_data = []
+
     for i, df in enumerate(groups):
-        timestamp_col = 'timestamp'
-        in_state = df['state'].values[0]
-        state_info = f'Состояние: {state_name}' if in_state else ''
+        if len(df) == 0:
+            continue
+
+        in_state = df['state'].iloc[0]
         col = colors[i]
 
+        ts_col = df.columns[0]
+        ts = df[ts_col].values
+        ts_start = pd.to_datetime(min(ts)).strftime('%d.%m.%y %H:%M:%S')
+        ts_end = pd.to_datetime(max(ts)).strftime('%d.%m.%y %H:%M:%S')
         x = df[x_col].values
         y = df[y_col].values
-        ts = df[timestamp_col].values
-        min_ts = pd.to_datetime(min(ts)).strftime('%Y-%m-%d %H:%M:%S')
-        max_ts = pd.to_datetime(max(ts)).strftime('%Y-%m-%d %H:%M:%S')
 
-        optimals = find_optimal_model(x, y)
+        # Ограничиваем количество точек для регрессии (если данных много)
+        if len(x) > 1000:
+            indices = np.random.choice(len(x), 1000, replace=False)
+            x_sample = x[indices]
+            y_sample = y[indices]
+        else:
+            x_sample, y_sample = x, y
+
+        optimals = find_optimal_model(x_sample, y_sample)
+
         if optimals:
             model_name, model, x_range, y_pred = optimals
 
@@ -220,86 +235,45 @@ def create_regression_figure(groups, x_col, y_col, state_name):
                     x=x_range,
                     y=y_pred,
                     mode='lines',
-                    legendgroup=f'group_{i}',
-                    line=dict(
-                        color=col['regression'],
-                        width=3,
-                        dash='solid'
-                    ),
-                    showlegend=True,
-                    hovertemplate=(
-                        f'Интервал: {min_ts} - {max_ts}<br>'
-                        f'{state_info}<br>'
-                        f'Модель: {model_name}<br>'
-                    )
+                    line=dict(color=col['regression'], width=3),
+                    name=f'{model_name}: {ts_start} - {ts_end}',
+                    showlegend=True
                 )
             )
 
-        # Добавляем данные
+        # Добавляем выборочные данные для отображения (если точек много)
+        if len(x) > 1000:
+            display_indices = np.random.choice(len(x), 500, replace=False)
+            x_display = x[display_indices]
+            y_display = y[display_indices]
+        else:
+            x_display, y_display = x, y
+
         fig.add_trace(
             go.Scatter(
-                x=x,
-                y=y,
+                x=x_display,
+                y=y_display,
                 mode='markers',
-                name=f'Данные',
-                legendgroup=f'group_{i}',
-                marker=dict(
-                    color=col['data'],
-                    size=8,
-                    opacity=0.7,
-                    line=dict(width=1, color='darkgray')
-                ),
+                marker=dict(color=col['data'], size=6, opacity=0.6),
+                name=f'{ts_start} - {ts_end}: {state_name if in_state else "без состояния"}',
                 showlegend=True,
                 hovertemplate=(
                     f'{x_col}: %{{x:.2f}}<br>'
                     f'{y_col}: %{{y:.2f}}<br>'
-                    f'{state_info}<br>'
-                    f'Время: {min_ts} - {max_ts}<extra></extra>'
+                    f'{ts_start} - {ts_end}<br>'
+                    f'{state_name if in_state else ""}<extra></extra>'
                 )
             )
         )
 
-    # Настройка легенды
+    # Общие настройки графика
     fig.update_layout(
         title=f'Зависимость {y_col} от {x_col}',
         xaxis_title=x_col,
         yaxis_title=y_col,
-        hovermode='closest',
         height=700,
         showlegend=True,
-        legend=dict(
-            orientation="v",
-            yanchor="top",
-            y=1,
-            xanchor="right",
-            x=1.1,
-            bgcolor='rgba(255,255,255,0.8)',
-            bordercolor='lightgray',
-            borderwidth=1
-        ),
-        plot_bgcolor='white',
-        paper_bgcolor='white',
-        margin=dict(l=50, r=150, t=80, b=50),
-        xaxis=dict(
-            showgrid=True,
-            gridcolor='lightgray',
-            zeroline=True,
-            zerolinecolor='lightgray',
-            showline=True,
-            linecolor='black',
-            linewidth=1,
-            automargin=True
-        ),
-        yaxis=dict(
-            showgrid=True,
-            gridcolor='lightgray',
-            zeroline=True,
-            zerolinecolor='lightgray',
-            showline=True,
-            linecolor='black',
-            linewidth=1,
-            automargin=True
-        )
+        plot_bgcolor='white'
     )
 
     return fig
@@ -421,33 +395,24 @@ def create_time_series_figure(dframe, states_data, par1_col, par2_col):
 
 
 def split_df_by_state(dframe, states_data):
+    """Оптимизированная версия с исправлением ошибки cumsum"""
     df = dframe.copy()
-    result = np.zeros(len(df), dtype=bool)
-    timestamps = df['timestamp'].values.astype('datetime64[s]')
+
+    # Векторизованное создание маски состояний
+    timestamps = pd.to_datetime(df['timestamp'])
+    total_mask = pd.Series(False, index=df.index)
 
     for state in states_data:
         mask = (timestamps >= state['start']) & (timestamps <= state['finish'])
-        result = result | mask
+        total_mask = total_mask | mask
 
-    df['state'] = result
+    df['state'] = total_mask
+    df = df.sort_values('timestamp')
 
-    groups = []
-    current_group = []
-    current_state = None
+    # Исправленная строка: преобразуем в int перед cumsum
+    df['state_change'] = (df['state'] != df['state'].shift()).astype(int).cumsum()
 
-    for idx, row in df.iterrows():
-        if current_state is None:
-            current_state = row['state']
-            current_group.append(row)
-        elif row['state'] == current_state:
-            current_group.append(row)
-        else:
-            groups.append(pd.DataFrame(current_group))
-            current_group = [row]
-            current_state = row['state']
-
-    if current_group:
-        groups.append(pd.DataFrame(current_group))
+    groups = [group.drop('state_change', axis=1) for _, group in df.groupby('state_change')]
 
     return groups
 
@@ -462,8 +427,14 @@ def create_base_regression_figure(dframe):
     x = dframe[x_col].values
     y = dframe[y_col].values
 
-    # Находим оптимальную регрессию для всех данных
-    optimals = find_optimal_model(x, y)
+    if len(x) > 1000:
+        indices = np.random.choice(len(x), 1000, replace=False)
+        x_sample = x[indices]
+        y_sample = y[indices]
+    else:
+        x_sample, y_sample = x, y
+
+    optimals = find_optimal_model(x_sample, y_sample)
 
     if optimals:
         model_name, model, x_range, y_pred = optimals
@@ -489,11 +460,17 @@ def create_base_regression_figure(dframe):
             )
         )
 
+    if len(x) > 1000:
+        display_indices = np.random.choice(len(x), 500, replace=False)
+        x_display = x[display_indices]
+        y_display = y[display_indices]
+    else:
+        x_display, y_display = x, y
     # Добавляем исходные данные
     fig.add_trace(
         go.Scatter(
-            x=x,
-            y=y,
+            x=x_display,
+            y=y_display,
             mode='markers',
             name='Данные',
             marker=dict(
@@ -594,7 +571,6 @@ def create_base_time_series_figure(dframe):
             marker=dict(size=4, opacity=0.7),
             hovertemplate=(
                 f'<b>{par2_col}</b><br>'
-                'Время: %{x|%Y-%m-%d %H:%M:%S}<br>'
                 'Значение: %{y:.2f}<extra></extra>'
             )
         ),
