@@ -10,7 +10,7 @@ import plotly.graph_objects as go
 import dash_bootstrap_components as dbc
 
 from config import Config
-from utils.base_util import prepare_historical_data, filter_non_unique_data
+from utils.base_util import prepare_historical_data, filter_data
 from services.api_client import api_client
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
@@ -57,7 +57,7 @@ def calc_step_regression(
                 current_dt = dt_finish
                 continue
 
-            dframe = filter_non_unique_data(historical_df)
+            dframe = filter_data(historical_df)
             for key in params_dict.keys():
                 if np.any(dframe[f'{params_dict.get(key)}']):
                     params_data = True

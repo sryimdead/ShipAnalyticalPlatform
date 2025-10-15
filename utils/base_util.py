@@ -106,55 +106,42 @@ def align_time_series_data(df: pd.DataFrame) -> pd.DataFrame:
         raise Exception(f"Ошибка выравнивания временных рядов: {str(e)}")
 
 
-def filter_non_unique_data(df: pd.DataFrame, tolerance: float = 0.0001) -> pd.DataFrame:
-    """
-    Удаляет строки, содержащие значения параметров, отличающиеся менее чем на заданный допуск.
+def filter_data(df, timestamp_col='timestamp', threshold_ratio=0.001) -> pd.DataFrame:
+    if len(df) <= 1:
+        return df
 
-    Args:
-        df: DataFrame с временными метками и значениями параметров
-        tolerance: Допустимая разница между значениями параметров (по умолчанию 0.0001)
+    df_sorted = df.sort_values(timestamp_col).reset_index(drop=True)
+    timestamps = df_sorted[timestamp_col]
 
-    Returns:
-        pd.DataFrame: DataFrame с уникальными строками по значениям параметров
-    """
-    try:
-        if len(df) <= 1:
-            return df
+    # Преобразуем в числовой формат
+    if pd.api.types.is_datetime64_any_dtype(timestamps):
+        timestamps_numeric = timestamps.astype('int64')
+    else:
+        timestamps_numeric = pd.to_datetime(timestamps).astype('int64')
 
-        param_columns = [col for col in df.columns if col != 'timestamp']
+    min_ts = timestamps_numeric.min()
+    max_ts = timestamps_numeric.max()
+    threshold = (max_ts - min_ts) * threshold_ratio
 
-        if not param_columns:
-            return df
+    # Используем numpy для векторизованных операций
+    timestamps_array = timestamps_numeric.values
+    keep_mask = np.zeros(len(timestamps_array), dtype=bool)
+    keep_mask[0] = True  # Первая точка всегда сохраняется
 
-        sorted_df = df.sort_values('timestamp').reset_index(drop=True)
+    last_kept_index = 0
 
-        differences = sorted_df[param_columns].diff().abs()
+    for i in range(1, len(timestamps_array)):
+        if abs(timestamps_array[i] - timestamps_array[last_kept_index]) > threshold:
+            keep_mask[i] = True
+            last_kept_index = i
 
-        max_differences = differences.max(axis=1)
-
-        keep_mask = [True]
-
-        for i in range(1, len(sorted_df)):
-            max_diff = max_differences.iloc[i]
-            if pd.isna(max_diff) or max_diff >= tolerance:
-                keep_mask.append(True)
-            else:
-                keep_mask.append(False)
-
-        filtered_df = sorted_df[keep_mask].reset_index(drop=True)
-        logging.info(f"Отфильтрованы уникальные данные, количество: {len(filtered_df['timestamp'])}")
-
-        return filtered_df
-
-    except Exception as e:
-        raise Exception(f"Ошибка фильтрации не уникальных данных: {str(e)}")
-
+    return df_sorted[keep_mask].reset_index(drop=True)
 
 def create_scatter_plot(data: pd.DataFrame) -> Dict[str, go.Figure]:
     """Создание scatter plot с красивым отображением временных меток"""
 
     # Числовое представление для цветовой шкалы
-    time_numeric = data['timestamp'].astype('int64') // 10 ** 9
+    time_numeric = data['timestamp'].astype('intа64') // 10 ** 9
 
     # Создаем красивые подписи для цветовой шкалы
     unique_times = data['timestamp'].sort_values()

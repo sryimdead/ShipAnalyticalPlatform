@@ -7,7 +7,7 @@ import colorsys
 
 from config import Config
 from services.api_client import api_client
-from utils.base_util import prepare_historical_data, filter_non_unique_data
+from utils.base_util import prepare_historical_data, filter_data
 
 import dash_bootstrap_components as dbc
 import numpy as np
@@ -73,7 +73,8 @@ def calc_regression_with_states(
         if historical_df is None:
             return dbc.Alert("Данные отсутствуют", color="warning")
 
-        dframe = filter_non_unique_data(historical_df)
+        dframe = filter_data(historical_df)
+        logging.info(f'Данные отфильтрованы, количество: {len(dframe['timestamp'])}')
 
         for key in params_dict.keys():
             if np.any(dframe[f'{params_dict.get(key)}']):
@@ -94,47 +95,34 @@ def calc_regression_with_states(
 
 def get_unique_colors_for_groups(groups):
     """
-    Генерирует уникальные цвета для каждой группы:
+    Генерирует уникальные цвета для каждой группы в исходном порядке:
     - Зеленые оттенки для in_state=True
     - Красные оттенки для in_state=False
     """
     colors = []
 
-    # Разделяем группы по состоянию
-    state_groups = [df for df in groups if df['state'].values[0]]
-    non_state_groups = [df for df in groups if not df['state'].values[0]]
+    # Сначала создаем список для всех групп в исходном порядке
+    for i, df in enumerate(groups):
+        in_state = df['state'].values[0]
 
-    # Генерируем уникальные оттенки зеленого для state_groups
-    for i, df in enumerate(state_groups):
-        # Равномерно распределяем оттенки от темного к светлому
-        hue = 120 / 360  # Зеленый в HSV
-        saturation = 0.7 + (i * 0.2) / max(len(state_groups), 1)  # От 0.7 до 0.9
-        value = 0.4 + (i * 0.4) / max(len(state_groups), 1)  # От 0.4 до 0.8
+        if in_state:
+            # Зеленые оттенки для состояний
+            hue = 120 / 360  # Зеленый в HSV
+            # Равномерно распределяем оттенки среди всех групп состояния
+            state_groups_count = sum(1 for g in groups if g['state'].values[0])
+            state_group_index = sum(1 for g in groups[:i] if g['state'].values[0])
 
-        # Конвертируем HSV в RGB, затем в HEX
-        rgb = colorsys.hsv_to_rgb(hue, saturation, value)
-        hex_color = '#{:02x}{:02x}{:02x}'.format(
-            int(rgb[0] * 255),
-            int(rgb[1] * 255),
-            int(rgb[2] * 255)
-        )
+            saturation = 0.7 + (state_group_index * 0.2) / max(state_groups_count, 1)
+            value = 0.4 + (state_group_index * 0.4) / max(state_groups_count, 1)
+        else:
+            # Красные оттенки для не-состояний
+            hue = 0 / 360  # Красный в HSV
+            # Равномерно распределяем оттенки среди всех групп не-состояния
+            non_state_groups_count = sum(1 for g in groups if not g['state'].values[0])
+            non_state_group_index = sum(1 for g in groups[:i] if not g['state'].values[0])
 
-        # Более светлый оттенок для регрессии
-        rgb_light = colorsys.hsv_to_rgb(hue, saturation * 0.6, min(value + 0.3, 1.0))
-        hex_light = '#{:02x}{:02x}{:02x}'.format(
-            int(rgb_light[0] * 255),
-            int(rgb_light[1] * 255),
-            int(rgb_light[2] * 255)
-        )
-
-        colors.append({'data': hex_color, 'regression': hex_light})
-
-    # Генерируем уникальные оттенки красного для non_state_groups
-    for i, df in enumerate(non_state_groups):
-        # Равномерно распределяем оттенки от темного к светлому
-        hue = 0 / 360  # Красный в HSV
-        saturation = 0.7 + (i * 0.2) / max(len(non_state_groups), 1)  # От 0.7 до 0.9
-        value = 0.4 + (i * 0.4) / max(len(non_state_groups), 1)  # От 0.4 до 0.8
+            saturation = 0.7 + (non_state_group_index * 0.2) / max(non_state_groups_count, 1)
+            value = 0.4 + (non_state_group_index * 0.4) / max(non_state_groups_count, 1)
 
         # Конвертируем HSV в RGB, затем в HEX
         rgb = colorsys.hsv_to_rgb(hue, saturation, value)
