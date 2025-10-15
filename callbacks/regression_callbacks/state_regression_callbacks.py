@@ -8,7 +8,7 @@ import dash_bootstrap_components as dbc
 from components.regression_layouts.state_layout import create_state_modeset_card, create_state_range_picker
 from config import Config
 from services.api_client import api_client
-from utils.regression_utils.state_regression_util import calc_state_regression
+from utils.regression_utils.state_regression_util import calc_state_regression, get_duration_string
 
 
 def register_state_regression_callbacks(app):
@@ -140,7 +140,8 @@ def register_state_regression_callbacks(app):
     @app.callback(
         [Output("state-regression-ranges-picker", 'children'),
          Output('facts-store', 'data', allow_duplicate=True),
-         Output('state-choice', 'data')],
+         Output('state-choice', 'data'),
+         Output('all-facts-picked', 'data', allow_duplicate=True)],
         Input('state-select', 'value'),
         [State('state-regression-object-select', 'value'),
          State('state-regression-date-select', 'start_date'),
@@ -151,7 +152,7 @@ def register_state_regression_callbacks(app):
     )
     def load_state_facts(state_id, object_id, dt_start, dt_finish, auth_data, states_store):
         if not all([state_id, object_id, dt_start, dt_finish, auth_data, states_store]):
-            return None, 0, None
+            return None, 0, None, False
 
         api_client.set_session_id(auth_data['session_id'])
         result = api_client.get(Config.STATES_DATA_URL.format(
@@ -189,7 +190,7 @@ def register_state_regression_callbacks(app):
 
         choosed_state = states_store.get(state_id)
 
-        return create_state_range_picker(len(facts_data)), facts_data, choosed_state
+        return create_state_range_picker(len(facts_data)), facts_data, choosed_state, False
 
     @app.callback(
         [Output({'type': 'fact', 'index': ALL}, 'value'),
@@ -250,14 +251,29 @@ def register_state_regression_callbacks(app):
 
 
     @app.callback(
-        Output("current-page-content", "children"),
-        Input("facts-pagination", "active_page"),
+        [Output("current-page-content", "children"),
+         Output('sort-facts-btn', 'children'),],
+        [Input("facts-pagination", "active_page"),
+         Input('sort-facts-btn', 'n_clicks')],
         [State('facts-store', 'data'),
          State('all-facts-picked', 'data')]
     )
-    def update_page_content(active_page, all_facts_data, all_picked):
+    def update_page_content(active_page, btn_clicks, all_facts_data, all_picked):
         if active_page is None:
             active_page = 1
+
+        btn_text = "Сортировать по убыванию длительности"
+        if btn_clicks:
+            if btn_clicks % 3 == 0:
+                all_facts_data.sort(key=lambda x: x['start'])
+
+            elif btn_clicks % 3 == 1:
+                btn_text = "Сортировать по возрастанию длительности"
+                all_facts_data.sort(key=lambda x: x['duration'], reverse=True)
+
+            else:
+                btn_text = "Сортировать по ts"
+                all_facts_data.sort(key=lambda x: x['duration'])
 
         facts_per_page = 5
         start_idx = (active_page - 1) * facts_per_page
@@ -269,7 +285,7 @@ def register_state_regression_callbacks(app):
                 dbc.Switch(
                     id={'type': 'fact', 'index': fact['id']},
                     value=fact['used'],
-                    label=f"{fact['start']} - {fact['finish']}",
+                    label=f"{fact['start']} - {fact['finish']} ({get_duration_string(fact['duration'])})",
                     className="mt-2"
                 )
             ])
@@ -285,7 +301,7 @@ def register_state_regression_callbacks(app):
                 )
             ]),
             dbc.Form(facts_switches)
-        ])
+        ]), btn_text
 
 
     @app.callback(

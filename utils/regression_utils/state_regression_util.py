@@ -708,3 +708,18 @@ def calc_base_regression(
             "Режим регрессии без состояний. Для работы необходимо передать параметры объекта.",
             color="info"
         )
+
+def get_duration_string(ts):
+    days = ts // 86400
+    ts -= days * 86400
+    hrs = ts // 3600
+    ts -= hrs * 3600
+    mins = ts // 60
+    secs = ts - mins * 60
+
+    days_str = f'{days} дн.' if days > 0 else ''
+    hrs_str = f'{hrs} ч.' if hrs > 0 else ''
+    mins_str = f'{mins} мин.' if mins > 0 else ''
+    secs_str = f'{secs} сек.' if secs > 0 else ''
+
+    return f'{days_str} {hrs_str} {mins_str} {secs_str}'

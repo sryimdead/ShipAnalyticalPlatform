@@ -146,6 +146,18 @@ def create_state_range_picker(length: int):
                     active_page=1
                 )
             ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center"}),
-            html.Div(id="current-page-content")
+            html.Div(id="current-page-content"),
+            dbc.Row([
+                dbc.Col([
+                    dbc.Button(
+                        "Сортировать по убыванию длительности",
+                        id="sort-facts-btn",
+                        color="primary",
+                        className="w-100",
+                        disabled=False,
+                        size="lg"
+                    )
+                ], md=12, className="mb-3")
+            ]),
         ])
     ])
