@@ -148,7 +148,7 @@ def get_unique_colors_for_groups(groups):
 def create_state_regression_plots(dframe, states_data, state_info):
 
     # Создаем основной график регрессии
-    regression_fig = create_regression_figure(dframe, dframe.columns[1], dframe.columns[2], states_data, state_info)
+    regression_fig, regression_results = create_regression_figure(dframe, dframe.columns[1], dframe.columns[2], states_data, state_info)
 
     filtered_df = filter_data(dframe)
 
@@ -181,15 +181,38 @@ def create_state_regression_plots(dframe, states_data, state_info):
             },
             config={'displayModeBar': True, 'displaylogo': False}
         ),
-    ])
+        dbc.Row([
+            dbc.Col([
+                dbc.Button(
+                    "💾 Сохранить результаты регрессии в CSV",
+                    id="save-state-regression-btn",
+                    color="success",
+                    className="w-100",
+                    size="lg"
+                )
+            ], md=6, className="mb-3"),
+            dbc.Col([
+                html.Div(id="save-result-message", className="text-center mt-2")
+            ], md=6)
+        ])
+    ]), regression_results
 
 
 def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
-    """Оптимизированное создание графика регрессии"""
+    """Оптимизированное создание графика регрессии с сохранением результатов"""
     groups = split_df_by_state(dframe, state_data)
     fig = go.Figure()
     groups_data = [g['df'] for g in groups]
     colors = get_unique_colors_for_groups(groups_data)
+
+    # Создаем структуру для хранения результатов регрессии
+    regression_results = {
+        'x_parameter': x_col,
+        'y_parameter': y_col,
+        'state_name': state_name,
+        'total_groups': len(groups),
+        'groups': []
+    }
 
     for i, group in enumerate(groups):
         df = group['df']
@@ -208,10 +231,51 @@ def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
 
         optimals = group['optimals']
 
+        # Сохраняем информацию о группе
+        group_info = {
+            'group_id': i + 1,
+            'state_type': state_name if in_state else "без состояния",
+            'timestamp_start': pd.to_datetime(min(ts)).strftime('%Y-%m-%d %H:%M:%S'),
+            'timestamp_end': pd.to_datetime(max(ts)).strftime('%Y-%m-%d %H:%M:%S'),
+            'data_points_count': len(df),
+            'in_state': in_state,
+            'x_mean': float(np.mean(x)) if len(x) > 0 else 0,
+            'y_mean': float(np.mean(y)) if len(y) > 0 else 0,
+            'x_std': float(np.std(x)) if len(x) > 0 else 0,
+            'y_std': float(np.std(y)) if len(y) > 0 else 0,
+            'regression_model': None,
+            'regression_equation': None,
+            'r_squared': None,
+            'x_range_min': None,
+            'x_range_max': None
+        }
+
         if optimals:
             model_name, model, x_range, y_pred = optimals
 
-            # Добавляем регрессию
+            # Сохраняем информацию о регрессии
+            group_info.update({
+                'regression_model': model_name,
+                'regression_equation': str(model),
+                'x_range_min': float(np.min(x_range)),
+                'x_range_max': float(np.max(x_range)),
+                'y_pred_min': float(np.min(y_pred)),
+                'y_pred_max': float(np.max(y_pred))
+            })
+
+            # Вычисляем R² если возможно
+            try:
+                if hasattr(model, 'score'):
+                    # Для моделей scikit-learn
+                    x_reshaped = x.reshape(-1, 1) if len(x.shape) == 1 else x
+                    group_info['r_squared'] = float(model.score(x_reshaped, y))
+                elif hasattr(model, 'rsquared'):
+                    # Для моделей statsmodels
+                    group_info['r_squared'] = float(model.rsquared)
+            except:
+                group_info['r_squared'] = None
+
+            # Добавляем регрессию на график
             fig.add_trace(
                 go.Scatter(
                     x=x_range,
@@ -219,7 +283,13 @@ def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
                     mode='lines',
                     line=dict(color=col['regression'], width=3),
                     name=f'{model_name}: {ts_start} - {ts_end}',
-                    showlegend=True
+                    showlegend=True,
+                    hovertemplate=(
+                        f'Модель: {model_name}<br>'
+                        f'{x_col}: %{{x:.2f}}<br>'
+                        f'{y_col}: %{{y:.2f}}<br>'
+                        f'Группа {i + 1}: {state_name if in_state else "без состояния"}<extra></extra>'
+                    )
                 )
             )
 
@@ -248,17 +318,40 @@ def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
             )
         )
 
+        # Добавляем информацию о группе в результаты
+        regression_results['groups'].append(group_info)
+
     # Общие настройки графика
     fig.update_layout(
         title=f'Зависимость {y_col} от {x_col}',
-        xaxis_title=x_col,
-        yaxis_title=y_col,
         height=700,
         showlegend=True,
-        plot_bgcolor='white'
+        plot_bgcolor='white',
+        paper_bgcolor='white',
+        margin=dict(l=50, r=50, t=80, b=50),
+        xaxis=dict(
+            title=x_col,
+            showgrid=True,
+            gridcolor='lightgray',
+            zeroline=True,
+            zerolinecolor='lightgray',
+            showline=True,
+            linecolor='black',
+            linewidth=1
+        ),
+        yaxis=dict(
+            title=y_col,
+            showgrid=True,
+            gridcolor='lightgray',
+            zeroline=True,
+            zerolinecolor='lightgray',
+            showline=True,
+            linecolor='black',
+            linewidth=1
+        )
     )
 
-    return fig
+    return fig, regression_results
 
 
 def create_time_series_figure(dframe, states_data, par1_col, par2_col):
