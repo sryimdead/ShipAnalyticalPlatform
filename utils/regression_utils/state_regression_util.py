@@ -1,4 +1,7 @@
 import logging
+import csv
+import io
+from datetime import datetime
 
 from dash import html, dcc
 import plotly.graph_objects as go
@@ -16,7 +19,6 @@ import pandas as pd
 from utils.regression_utils.find_optimal_model import find_optimal_model
 
 
-
 def calc_state_regression(
         states_data,
         using_states,
@@ -28,7 +30,6 @@ def calc_state_regression(
         auth_data,
         state_info
 ):
-
     if using_states:
         if strict_bounds:
             if date_start > states_data[0]['start']:
@@ -44,7 +45,6 @@ def calc_state_regression(
         return calc_regression_with_states(states_data, object_id, params_dict, date_start, date_finish, auth_data,
                                            state_info)
     return calc_base_regression(object_id, params_dict, date_start, date_finish, auth_data)
-
 
 
 def calc_regression_with_states(
@@ -64,7 +64,7 @@ def calc_regression_with_states(
         dt_finish=date_finish.strftime('%Y-%m-%d'),
         t_start=date_start.strftime('%H:%M:%S'),
         t_finish=date_finish.strftime('%H:%M:%S'),
-        utc="10800"
+        utc=10800
     ))
 
     if result['success']:
@@ -154,7 +154,7 @@ def create_state_regression_plots(dframe, states_data, state_info):
     # Создаем график параметров от времени
     time_fig = create_time_series_figure(dframe, states_data, dframe.columns[1], dframe.columns[2])
 
-    # Возвращаем оба графика в вертикальном layout
+    # Возвращаем оба графика и кнопку в вертикальном layout
     return html.Div([
         html.H4("График регрессии по группам", style={'textAlign': 'center', 'marginBottom': '20px'}),
         dcc.Graph(
@@ -175,10 +175,11 @@ def create_state_regression_plots(dframe, states_data, state_info):
                 'height': '500px',
                 'width': '100%',
                 'display': 'inline-block',
-                'background-color': 'white'
+                'background-color': 'white',
+                'marginBottom': '30px'
             },
             config={'displayModeBar': True, 'displaylogo': False}
-        )
+        ),
     ])
 
 
@@ -659,7 +660,10 @@ def calc_base_regression(
                     # Создаем график параметров от времени
                     time_fig = create_base_time_series_figure(dframe)
 
-                    # Возвращаем оба графика
+                    # Получаем результаты регрессии для экспорта
+                    regression_results = get_base_regression_results(dframe)
+
+                    # Возвращаем оба графика и кнопку
                     return html.Div([
                         html.H4("График регрессии (без состояний)",
                                 style={'textAlign': 'center', 'marginBottom': '20px'}),
@@ -682,10 +686,11 @@ def calc_base_regression(
                                 'height': '500px',
                                 'width': '100%',
                                 'display': 'inline-block',
-                                'background-color': 'white'
+                                'background-color': 'white',
+                                'marginBottom': '30px'
                             },
                             config={'displayModeBar': True, 'displaylogo': False}
-                        )
+                        ),
                     ])
 
         # Если данные не получены
@@ -697,6 +702,65 @@ def calc_base_regression(
             "Режим регрессии без состояний. Для работы необходимо передать параметры объекта.",
             color="info"
         )
+
+
+def get_base_regression_results(dframe):
+    """Собирает результаты регрессии для базового случая (без состояний)"""
+    x_col = dframe.columns[1]
+    y_col = dframe.columns[2]
+
+    x = dframe[x_col].values
+    y = dframe[y_col].values
+
+    # Ограничиваем количество точек для регрессии
+    if len(x) > 1000:
+        indices = np.random.choice(len(x), 1000, replace=False)
+        x_sample = x[indices]
+        y_sample = y[indices]
+    else:
+        x_sample, y_sample = x, y
+
+    optimals = find_optimal_model(x_sample, y_sample)
+
+    result = {
+        'group_id': 1,
+        'state_type': 'без состояний',
+        'timestamp_start': pd.to_datetime(dframe['timestamp'].min()).strftime('%Y-%m-%d %H:%M:%S'),
+        'timestamp_end': pd.to_datetime(dframe['timestamp'].max()).strftime('%Y-%m-%d %H:%M:%S'),
+        'data_points_count': len(dframe),
+        'x_parameter': x_col,
+        'y_parameter': y_col,
+        'x_mean': np.mean(x) if len(x) > 0 else 0,
+        'y_mean': np.mean(y) if len(y) > 0 else 0,
+        'x_std': np.std(x) if len(x) > 0 else 0,
+        'y_std': np.std(y) if len(y) > 0 else 0,
+    }
+
+    if optimals:
+        model_name, model, x_range, y_pred = optimals
+        result.update({
+            'regression_model': model_name,
+            'regression_equation': str(model),
+            'r_squared': getattr(model, 'score', lambda x, y: None)(x_sample.reshape(-1, 1), y_sample) if hasattr(model,
+                                                                                                                  'score') else None,
+            'x_min': np.min(x_range),
+            'x_max': np.max(x_range),
+            'y_min_pred': np.min(y_pred),
+            'y_max_pred': np.max(y_pred),
+        })
+    else:
+        result.update({
+            'regression_model': 'не определена',
+            'regression_equation': 'не определена',
+            'r_squared': None,
+            'x_min': None,
+            'x_max': None,
+            'y_min_pred': None,
+            'y_max_pred': None,
+        })
+
+    return [result]
+
 
 def get_duration_string(ts):
     days = ts // 86400

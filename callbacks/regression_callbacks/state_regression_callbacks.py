@@ -1,8 +1,10 @@
+import csv
+import io
 import logging
 from datetime import datetime
 from typing import List
 
-from dash import no_update, Output, State, Input, html, ALL, callback_context
+from dash import no_update, Output, State, Input, html, ALL, callback_context, dcc
 import dash_bootstrap_components as dbc
 
 from components.regression_layouts.state_layout import create_state_modeset_card, create_state_range_picker
@@ -162,7 +164,7 @@ def register_state_regression_callbacks(app):
             dt_finish=dt_finish,
             t_finish="00:00:00",
             states=state_id,
-            utc="10800"
+            utc=10800
         ))
 
         if not result['success']:

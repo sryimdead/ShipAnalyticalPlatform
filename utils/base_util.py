@@ -5,7 +5,7 @@ from typing import (
     List,
     Optional,
 )
-
+from datetime import datetime
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -29,7 +29,7 @@ def prepare_historical_data(api_response: Dict[str, Any], params_dict: Dict) -> 
 
                 for item in param_info['data']:
                     if len(item) > 0 and isinstance(item[1], float):
-                        timestamps.append(int(item[0] / 1000))
+                        timestamps.append(datetime.fromtimestamp(item[0] / 1000))
                         values.append(item[1])
                     else:
                         continue
@@ -64,9 +64,6 @@ def prepare_historical_data(api_response: Dict[str, Any], params_dict: Dict) -> 
             })
 
             df = pd.merge(df, param_df, on='timestamp', how='left')
-
-        if pd.api.types.is_integer_dtype(df['timestamp']):
-            df['timestamp'] = pd.to_datetime(df['timestamp'], unit='s')
 
 
         param_cols = [col for col in df.columns if col != 'timestamp']
@@ -110,21 +107,14 @@ def filter_data(df, timestamp_col='timestamp', threshold_ratio=0.001) -> pd.Data
     if len(df) <= 1:
         return df
 
-    df_sorted = df.sort_values(timestamp_col).reset_index(drop=True)
-    timestamps = df_sorted[timestamp_col]
+    timestamps = df[timestamp_col].values
 
-    # Преобразуем в числовой формат
-    if pd.api.types.is_datetime64_any_dtype(timestamps):
-        timestamps_numeric = timestamps.astype('int64')
-    else:
-        timestamps_numeric = pd.to_datetime(timestamps).astype('int64')
-
-    min_ts = timestamps_numeric.min()
-    max_ts = timestamps_numeric.max()
+    min_ts = timestamps[0]
+    max_ts = timestamps[-1]
     threshold = (max_ts - min_ts) * threshold_ratio
 
     # Используем numpy для векторизованных операций
-    timestamps_array = timestamps_numeric.values
+    timestamps_array = timestamps
     keep_mask = np.zeros(len(timestamps_array), dtype=bool)
     keep_mask[0] = True  # Первая точка всегда сохраняется
 
@@ -135,7 +125,7 @@ def filter_data(df, timestamp_col='timestamp', threshold_ratio=0.001) -> pd.Data
             keep_mask[i] = True
             last_kept_index = i
 
-    return df_sorted[keep_mask].reset_index(drop=True)
+    return df[keep_mask].reset_index(drop=True)
 
 def create_scatter_plot(data: pd.DataFrame) -> Dict[str, go.Figure]:
     """Создание scatter plot с красивым отображением временных меток"""
