@@ -45,6 +45,7 @@ def calc_cloud_regression(
                 continue
 
             dframe = filter_data(historical_df)
+            logging.info(f'Данные отфильтрованы, количество: {len(dframe['timestamp'])}')
 
             for key in params_dict.keys():
                 if np.any(dframe[f'{params_dict.get(key)}']):

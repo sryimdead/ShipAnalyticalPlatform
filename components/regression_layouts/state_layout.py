@@ -53,7 +53,7 @@ def create_state_regression_page():
                                     id="state-regression-date-select",
                                     start_date_placeholder_text="Начальная дата",
                                     end_date_placeholder_text="Конечная дата",
-                                    display_format='YYYY-MM-DD',
+                                    display_format='DD-MM-YYYY',
                                     disabled=True,
                                     className="w-100"
                                 ),

@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 from scipy import stats
 import plotly.graph_objects as go
@@ -42,7 +44,7 @@ def calc_confidence_interval(
             return dbc.Alert("Данные отсутствуют", color="warning")
 
         dframe = filter_data(historical_df)
-
+        logging.info(f'Данные отфильтрованы, количество: {len(dframe['timestamp'])}')
 
         for key in parameters_dict.keys():
             if np.any(dframe[f'{parameters_dict.get(key)}']):

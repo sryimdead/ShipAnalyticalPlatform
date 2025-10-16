@@ -58,6 +58,8 @@ def calc_step_regression(
                 continue
 
             dframe = filter_data(historical_df)
+            logging.info(f'Данные отфильтрованы, количество: {len(dframe['timestamp'])}')
+
             for key in params_dict.keys():
                 if np.any(dframe[f'{params_dict.get(key)}']):
                     params_data = True
@@ -65,7 +67,7 @@ def calc_step_regression(
             if params_data:
                 dframes.append(dframe)
                 time_intervals.append(
-                    f"{current_dt.strftime('%Y-%m-%d %H:%M')} - {dt_finish.strftime('%Y-%m-%d %H:%M')}")
+                    f"{current_dt.strftime('%d-%m-%Y %H:%M:%S')} - {dt_finish.strftime('%d-%m-%Y %H:%M:%S')}")
 
                 period_df = dframe.copy()
                 period_df['period'] = i
@@ -199,7 +201,7 @@ def create_plotly_figure(dframes, time_intervals, params_dict, global_data_store
             customdata = []
             for j, (x_val, y_val, ts) in enumerate(zip(x_vals, y_vals, timestamps)):
                 point_id = f"period_{i}_point_{j}"
-                customdata.append([point_id, ts, interval, x_val, y_val])
+                customdata.append([point_id, pd.to_datetime(ts).strftime("%d.%m.%Y %H:%M:%S"), interval, x_val, y_val])
 
             fig.add_trace(go.Scatter(
                 x=x_vals,
@@ -247,10 +249,11 @@ def create_plotly_figure(dframes, time_intervals, params_dict, global_data_store
     return fig
 
 
-def create_time_series_components(combined_data: pd.DataFrame, time_intervals: List[str],
+def create_time_series_components(data: pd.DataFrame, time_intervals: List[str],
                                   params_dict: Dict, global_data_store: List):
     """Создает компоненты графиков временных рядов"""
     selected_params = list(params_dict.values())
+    combined_data = filter_data(data)
 
     if combined_data.empty or 'timestamp' not in combined_data.columns:
         empty_fig = go.Figure()

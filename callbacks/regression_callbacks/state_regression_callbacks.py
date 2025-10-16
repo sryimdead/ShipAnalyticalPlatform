@@ -162,7 +162,7 @@ def register_state_regression_callbacks(app):
             dt_finish=dt_finish,
             t_finish="00:00:00",
             states=state_id,
-            utc=0
+            utc="10800"
         ))
 
         if not result['success']:
@@ -175,8 +175,8 @@ def register_state_regression_callbacks(app):
 
         for fact in state_facts:
 
-            start = datetime.fromtimestamp(fact['start']/1000)
-            finish = datetime.fromtimestamp(fact['finish'] / 1000)
+            start = datetime.fromtimestamp(fact['start']/1000).strftime("%d.%m.%Y %H:%M:%S")
+            finish = datetime.fromtimestamp(fact['finish'] / 1000).strftime("%d.%m.%Y %H:%M:%S")
             duration = (fact['finish'] - fact['start']) /1000
             facts_data.append({
                 'id' : local_id,
@@ -384,8 +384,8 @@ def register_state_regression_callbacks(app):
         used_facts = None
         if using_states:
             used_facts = [{
-                'start': datetime.strptime(fact['start'], "%Y-%m-%dT%H:%M:%S"),
-                'finish': datetime.strptime(fact['finish'], "%Y-%m-%dT%H:%M:%S"),
+                'start': datetime.strptime(fact['start'], "%d.%m.%Y %H:%M:%S"),
+                'finish': datetime.strptime(fact['finish'], "%d.%m.%Y %H:%M:%S"),
             } for fact in facts_data if fact['used']]
         return calc_state_regression(
             used_facts,
