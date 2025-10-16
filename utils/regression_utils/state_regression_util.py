@@ -648,7 +648,8 @@ def calc_base_regression(
         if result['success']:
             historical_df = prepare_historical_data(result, params_dict)
             if historical_df is not None:
-                dframe = filter_non_unique_data(historical_df)
+                dframe = filter_data(historical_df)
+                logging.info(f'Данные отфильтрованы, количество: {len(dframe['timestamp'])}')
 
                 # Проверяем, что есть данные
                 if len(dframe) > 0:
