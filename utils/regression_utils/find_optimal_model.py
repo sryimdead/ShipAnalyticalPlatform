@@ -1,3 +1,5 @@
+import time
+
 import numpy as np
 from sklearn.svm import SVR
 import matplotlib.pyplot as plt
@@ -47,12 +49,12 @@ def find_optimal_model(x, y):
             ('poly', PolynomialFeatures(degree=5)),
             ('linear', LinearRegression())
         ]),
-        # 'Decision Tree': DecisionTreeRegressor(max_depth=5),
-        # 'Random Forest': RandomForestRegressor(n_estimators=100, max_depth=10),
-        # 'Gradient Boosting': GradientBoostingRegressor(n_estimators=100, learning_rate=0.1),
-        'Опорные вектора': SVR(kernel='rbf', C=1.0, epsilon=0.2),
-        'Лассо': Lasso(alpha=0.1),
-        'Ридж': Ridge(alpha=1.0),
+        # # 'Decision Tree': DecisionTreeRegressor(max_depth=5),
+        # # 'Random Forest': RandomForestRegressor(n_estimators=100, max_depth=10),
+        # # 'Gradient Boosting': GradientBoostingRegressor(n_estimators=100, learning_rate=0.1),
+        # 'Опорные вектора': SVR(kernel='rbf', C=1.0, epsilon=0.2),
+        # 'Лассо': Lasso(alpha=0.1),
+        # 'Ридж': Ridge(alpha=1.0),
     }
 
     best_score = -np.inf
@@ -86,6 +88,9 @@ def find_optimal_model(x, y):
 
 if __name__ == '__main__':
     np.random.seed(0)
-    x = np.linspace(0, 10, 100)
-    y = 3 * x ** 2 + 2 * x + 5 + np.random.randn(100) * 10
+    x = np.linspace(0, 10, 1000000)
+    y = 3 * x ** 2 + 2 * x + 5 + np.random.randn(1000000) * 10
+    start_time = time.perf_counter()
     find_optimal_model(x, y)
+    end_time = time.perf_counter()
+    print(end_time - start_time)

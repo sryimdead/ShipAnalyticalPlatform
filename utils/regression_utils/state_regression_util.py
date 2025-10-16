@@ -69,12 +69,12 @@ def calc_regression_with_states(
 
     if result['success']:
         params_data = False
-        historical_df = prepare_historical_data(result, params_dict)
-        if historical_df is None:
+        dframe = prepare_historical_data(result, params_dict)
+        if dframe is None:
             return dbc.Alert("Данные отсутствуют", color="warning")
 
-        dframe = filter_data(historical_df)
-        logging.info(f'Данные отфильтрованы, количество: {len(dframe['timestamp'])}')
+        # dframe = filter_data(historical_df)
+        # logging.info(f'Данные отфильтрованы, количество: {len(dframe['timestamp'])}')
 
         for key in params_dict.keys():
             if np.any(dframe[f'{params_dict.get(key)}']):
@@ -146,13 +146,14 @@ def get_unique_colors_for_groups(groups):
 
 
 def create_state_regression_plots(dframe, states_data, state_info):
-    groups = split_df_by_state(dframe, states_data)
 
     # Создаем основной график регрессии
-    regression_fig = create_regression_figure(groups, dframe.columns[1], dframe.columns[2], state_info)
+    regression_fig = create_regression_figure(dframe, dframe.columns[1], dframe.columns[2], states_data, state_info)
+
+    filtered_df = filter_data(dframe)
 
     # Создаем график параметров от времени
-    time_fig = create_time_series_figure(dframe, states_data, dframe.columns[1], dframe.columns[2])
+    time_fig = create_time_series_figure(filtered_df, states_data, dframe.columns[1], dframe.columns[2])
 
     # Возвращаем оба графика и кнопку в вертикальном layout
     return html.Div([
@@ -183,15 +184,15 @@ def create_state_regression_plots(dframe, states_data, state_info):
     ])
 
 
-def create_regression_figure(groups, x_col, y_col, state_name):
+def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
     """Оптимизированное создание графика регрессии"""
+    groups = split_df_by_state(dframe, state_data)
     fig = go.Figure()
-    colors = get_unique_colors_for_groups(groups)
+    groups_data = [g['df'] for g in groups]
+    colors = get_unique_colors_for_groups(groups_data)
 
-    # Предварительная подготовка данных
-    traces_data = []
-
-    for i, df in enumerate(groups):
+    for i, group in enumerate(groups):
+        df = group['df']
         if len(df) == 0:
             continue
 
@@ -205,15 +206,7 @@ def create_regression_figure(groups, x_col, y_col, state_name):
         x = df[x_col].values
         y = df[y_col].values
 
-        # Ограничиваем количество точек для регрессии (если данных много)
-        if len(x) > 1000:
-            indices = np.random.choice(len(x), 1000, replace=False)
-            x_sample = x[indices]
-            y_sample = y[indices]
-        else:
-            x_sample, y_sample = x, y
-
-        optimals = find_optimal_model(x_sample, y_sample)
+        optimals = group['optimals']
 
         if optimals:
             model_name, model, x_range, y_pred = optimals
@@ -384,26 +377,75 @@ def create_time_series_figure(dframe, states_data, par1_col, par2_col):
 
 
 def split_df_by_state(dframe, states_data):
-    """Оптимизированная версия с исправлением ошибки cumsum"""
-    df = dframe.copy()
-
+    # Работаем с полной копией DataFrame
+    df_full = dframe.copy()
+    col1 = df_full.columns[1]
+    col2 = df_full.columns[2]
     # Векторизованное создание маски состояний
-    timestamps = pd.to_datetime(df['timestamp'])
-    total_mask = pd.Series(False, index=df.index)
+    timestamps = pd.to_datetime(df_full['timestamp'])
+    total_mask = pd.Series(False, index=df_full.index)
 
     for state in states_data:
         mask = (timestamps >= state['start']) & (timestamps <= state['finish'])
         total_mask = total_mask | mask
 
-    df['state'] = total_mask
-    df = df.sort_values('timestamp')
+    df_full['state'] = total_mask
+    df_full = df_full.sort_values('timestamp')
 
-    # Исправленная строка: преобразуем в int перед cumsum
-    df['state_change'] = (df['state'] != df['state'].shift()).astype(int).cumsum()
+    # Создаем группы для поиска оптимумов (на неотфильтрованных данных)
+    df_full['state_change'] = (df_full['state'] != df_full['state'].shift()).astype(int).cumsum()
 
-    groups = [group.drop('state_change', axis=1) for _, group in df.groupby('state_change')]
+    groups = []
 
-    return groups
+    # Сначала находим оптимумы для каждой неотфильтрованной группы
+    for state_id, group_full in df_full.groupby('state_change'):
+
+        group_full_clean = group_full.drop(['state', 'state_change'], axis=1)
+
+        optimals = find_optimal_model(group_full_clean[col1].values, group_full_clean[col2].values)
+
+        # Сохраняем информацию о группе и оптимумах
+        group_info = {
+            'state_id': state_id,
+            'optimals': optimals,
+            'is_active_state': group_full['state'].iloc[0],
+            'start_time': group_full['timestamp'].min(),
+            'end_time': group_full['timestamp'].max()
+        }
+
+        groups.append(group_info)
+
+    # Теперь фильтруем весь DataFrame целиком
+    df_filtered = filter_data(dframe.copy())
+    logging.info(f'Данные отфильтрованы, количество: {len(df_filtered["timestamp"])}')
+
+    # Применяем ту же логику состояний к отфильтрованным данным
+    timestamps_filtered = pd.to_datetime(df_filtered['timestamp'])
+    total_mask_filtered = pd.Series(False, index=df_filtered.index)
+
+    for state in states_data:
+        mask = (timestamps_filtered >= state['start']) & (timestamps_filtered <= state['finish'])
+        total_mask_filtered = total_mask_filtered | mask
+
+    df_filtered['state'] = total_mask_filtered
+    df_filtered = df_filtered.sort_values('timestamp')
+    df_filtered['state_change'] = (df_filtered['state'] != df_filtered['state'].shift()).astype(int).cumsum()
+
+    # Создаем финальный результат с отфильтрованными данными и оптимумами
+    final_groups = []
+
+    for (state_id, group_filtered), group_info in zip(df_filtered.groupby('state_change'), groups):
+        # Сопоставляем отфильтрованные данные с ранее найденными оптимумами
+        group_dict = {
+            'df': group_filtered.drop(['state_change'], axis=1),
+            'optimals': group_info['optimals'],
+            'state_id': state_id,
+            'is_active_state': group_filtered['state'].iloc[0]
+        }
+
+        final_groups.append(group_dict)
+
+    return final_groups
 
 
 def create_base_regression_figure(dframe):
