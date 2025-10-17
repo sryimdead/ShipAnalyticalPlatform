@@ -85,7 +85,7 @@ def calc_regression_with_states(
         if params_data:
             plots, stats = create_state_regression_plots(dframe, states_data, state_info)
             logging.info("Конец расчета регрессии")
-            return [plots, stats, parameter_data_json]
+            return plots, stats, parameter_data_json
 
         else:
             logging.critical("После подготовки данные отсутствуют")
@@ -200,26 +200,6 @@ def create_state_regression_plots(dframe, states_data, state_info):
             ], md=6)
         ])
     ]), regression_results
-
-
-def convert_to_serializable(obj):
-    """Рекурсивно преобразует numpy типы в JSON-сериализуемые Python типы"""
-    if isinstance(obj, dict):
-        return {key: convert_to_serializable(value) for key, value in obj.items()}
-    elif isinstance(obj, list):
-        return [convert_to_serializable(item) for item in obj]
-    elif isinstance(obj, (np.integer, np.int32, np.int64)):
-        return int(obj)
-    elif isinstance(obj, (np.floating, np.float32, np.float64)):
-        return float(obj) if not np.isnan(obj) else None
-    elif isinstance(obj, np.bool_):
-        return bool(obj)
-    elif isinstance(obj, np.ndarray):
-        return obj.tolist()
-    elif pd.isna(obj):
-        return None
-    else:
-        return obj
 
 
 def create_regression_figure(dframe, x_col, y_col, state_data, state_name):

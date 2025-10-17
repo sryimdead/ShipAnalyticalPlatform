@@ -416,7 +416,8 @@ def register_state_regression_callbacks(app):
     )
     def save_results_to_csv(n_clicks, regression_results_json, object_id, parameter_data_json):
         if n_clicks is None or not regression_results_json:
-            return no_update, html.Div("")
+            logging.info('кнопка инициализирована')
+            return no_update, html.Div()
 
         try:
             regression_results = json.loads(regression_results_json)
