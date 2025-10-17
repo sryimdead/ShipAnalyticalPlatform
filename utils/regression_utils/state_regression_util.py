@@ -12,7 +12,7 @@ import colorsys
 
 from config import Config
 from services.api_client import api_client
-from utils.base_util import prepare_historical_data, filter_data
+from utils.base_util import prepare_historical_data, filter_data, compress_data_binary
 
 import dash_bootstrap_components as dbc
 import numpy as np
@@ -80,12 +80,13 @@ def calc_regression_with_states(
                 params_data = True
 
 
-        parameter_data_json = dframe.to_json(orient='records', date_format='iso')
+        param_data_binary = compress_data_binary(dframe)
+
 
         if params_data:
             plots, stats = create_state_regression_plots(dframe, states_data, state_info)
             logging.info("Конец расчета регрессии")
-            return plots, stats, parameter_data_json
+            return plots, stats, param_data_binary
 
         else:
             logging.critical("После подготовки данные отсутствуют")

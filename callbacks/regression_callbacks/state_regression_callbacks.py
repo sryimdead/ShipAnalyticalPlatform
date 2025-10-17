@@ -13,6 +13,7 @@ from components.regression_layouts.state_layout import create_state_modeset_card
 from config import Config
 from services.api_client import api_client
 from utils.regression_utils.state_regression_util import calc_state_regression, get_duration_string
+from utils.base_util import decompress_data_binary
 
 
 def register_state_regression_callbacks(app):
@@ -414,14 +415,18 @@ def register_state_regression_callbacks(app):
          State('parameter-data-store', 'data')],
         prevent_initial_call=True
     )
-    def save_results_to_csv(n_clicks, regression_results_json, object_id, parameter_data_json):
+    def save_results_to_csv(n_clicks, regression_results_json, object_id, parameter_data_binary):
         if n_clicks is None or not regression_results_json:
             logging.info('кнопка инициализирована')
             return no_update, html.Div()
 
         try:
-            regression_results = json.loads(regression_results_json)
-            parameter_data = pd.DataFrame(json.loads(parameter_data_json))
+            regression_results = None
+            parameter_data = None
+            if len(regression_results_json) > 0:
+                regression_results = json.loads(regression_results_json)
+            if parameter_data_binary:
+                parameter_data = decompress_data_binary(parameter_data_binary)
             # Создаем CSV строку с parameter_data
             csv_string = convert_regression_results_to_csv(regression_results, object_id, parameter_data)
 
@@ -448,102 +453,107 @@ def register_state_regression_callbacks(app):
 
 def convert_regression_results_to_csv(regression_results, object_id, parameter_data):
     """Создает структурированный CSV с обработкой None значений"""
+
     output = io.StringIO()
     writer = csv.writer(output)
 
-    x_name = regression_results.get('x_parameter', '')
-    y_name = regression_results.get('y_parameter', '')
+    x_name = 'параметр x'
+    y_name = 'параметр y'
 
-    # Мета-информация
-    writer.writerow(["Мета-информация"])
-    writer.writerow(["Параметр", "Значение"])
-    writer.writerow(["Объект ID", object_id])
-    writer.writerow(["Параметры анализа",
-                     f"{x_name} -> {y_name}"])
-    writer.writerow(["Состояние", regression_results.get('state_name', 'без состояний')])
-    writer.writerow(["Дата экспорта", datetime.now().strftime('%Y-%m-%d %H:%M:%S')])
-    writer.writerow(["Всего групп", regression_results.get('total_groups', 0)])
-    writer.writerow([])
+    if regression_results:
+        x_name = regression_results.get('x_parameter', '')
+        y_name = regression_results.get('y_parameter', '')
 
-    # Основная таблица с ключевыми метриками
-    writer.writerow(["Основные результаты по группам"])
-    headers = ["Группа", "Состояние", "Период", "Точек", "Модель", "R²", "Ср.X ± откл.", "Ср.Y ± откл."]
-    writer.writerow(headers)
+        # Мета-информация
+        writer.writerow(["Мета-информация"])
+        writer.writerow(["Параметр", "Значение"])
+        writer.writerow(["Объект ID", object_id])
+        writer.writerow(["Параметры анализа",
+                         f"{x_name} -> {y_name}"])
+        writer.writerow(["Состояние", regression_results.get('state_name', 'без состояний')])
+        writer.writerow(["Дата экспорта", datetime.now().strftime('%Y-%m-%d %H:%M:%S')])
+        writer.writerow(["Всего групп", regression_results.get('total_groups', 0)])
+        writer.writerow([])
 
-    groups = regression_results.get('groups', [])
-    for group in groups:
-        # Безопасное форматирование периода
-        start = group.get('timestamp_start', '')
-        end = group.get('timestamp_end', '')
-        period = f"{start[:16]} до {end[:16]}" if start and end else "не указан"
+        # Основная таблица с ключевыми метриками
+        writer.writerow(["Основные результаты по группам"])
+        headers = ["Группа", "Состояние", "Период", "Точек", "Модель", "R²", "Ср.X ± откл.", "Ср.Y ± откл."]
+        writer.writerow(headers)
 
-        # Безопасное форматирование статистики
-        x_mean = group.get('x_mean', 0) or 0
-        x_std = group.get('x_std', 0) or 0
-        y_mean = group.get('y_mean', 0) or 0
-        y_std = group.get('y_std', 0) or 0
+        groups = regression_results.get('groups', [])
+        for group in groups:
+            # Безопасное форматирование периода
+            start = group.get('timestamp_start', '')
+            end = group.get('timestamp_end', '')
+            period = f"{start[:16]} до {end[:16]}" if start and end else "не указан"
 
-        x_stats = f"{x_mean:.1f} ± {x_std:.1f}" if x_mean is not None else "нет данных"
-        y_stats = f"{y_mean:.1f} ± {y_std:.1f}" if y_mean is not None else "нет данных"
+            # Безопасное форматирование статистики
+            x_mean = group.get('x_mean', 0) or 0
+            x_std = group.get('x_std', 0) or 0
+            y_mean = group.get('y_mean', 0) or 0
+            y_std = group.get('y_std', 0) or 0
 
-        # Безопасное форматирование R²
-        r_squared = group.get('r_squared')
-        r_squared_str = f"{r_squared:.4f}" if r_squared is not None else "нет данных"
+            x_stats = f"{x_mean:.1f} ± {x_std:.1f}" if x_mean is not None else "нет данных"
+            y_stats = f"{y_mean:.1f} ± {y_std:.1f}" if y_mean is not None else "нет данных"
 
-        row = [
-            group.get('group_id', ''),
-            group.get('state_type', ''),
-            period,
-            group.get('data_points_count', ''),
-            group.get('regression_model', 'не определена') or 'не определена',
-            r_squared_str,
-            x_stats,
-            y_stats
-        ]
-        writer.writerow(row)
+            # Безопасное форматирование R²
+            r_squared = group.get('r_squared')
+            r_squared_str = f"{r_squared:.4f}" if r_squared is not None else "нет данных"
 
-    writer.writerow([])
-
-    # Таблица с прогнозами (только для групп с регрессией)
-    writer.writerow(["Прогнозные значения"])
-    writer.writerow(["Группа", "Мин. X", "Макс. X", "Мин. Y прогноз", "Макс. Y прогноз"])
-
-    for group in groups:
-        # Проверяем, есть ли данные регрессии
-        if group.get('regression_model') and group.get('x_range_min') is not None:
             row = [
                 group.get('group_id', ''),
-                f"{group.get('x_range_min', 0):.2f}",
-                f"{group.get('x_range_max', 0):.2f}",
-                f"{group.get('y_pred_min', 0):.1f}",
-                f"{group.get('y_pred_max', 0):.1f}"
+                group.get('state_type', ''),
+                period,
+                group.get('data_points_count', ''),
+                group.get('regression_model', 'не определена') or 'не определена',
+                r_squared_str,
+                x_stats,
+                y_stats
             ]
+            writer.writerow(row)
+
+        writer.writerow([])
+
+        # Таблица с прогнозами (только для групп с регрессией)
+        writer.writerow(["Прогнозные значения"])
+        writer.writerow(["Группа", "Мин. X", "Макс. X", "Мин. Y прогноз", "Макс. Y прогноз"])
+
+        for group in groups:
+            # Проверяем, есть ли данные регрессии
+            if group.get('regression_model') and group.get('x_range_min') is not None:
+                row = [
+                    group.get('group_id', ''),
+                    f"{group.get('x_range_min', 0):.2f}",
+                    f"{group.get('x_range_max', 0):.2f}",
+                    f"{group.get('y_pred_min', 0):.1f}",
+                    f"{group.get('y_pred_max', 0):.1f}"
+                ]
+            else:
+                row = [
+                    group.get('group_id', ''),
+                    "нет данных",
+                    "нет данных",
+                    "нет данных",
+                    "нет данных"
+                ]
+            writer.writerow(row)
+
+        writer.writerow([])
+
+        # Сводная статистика
+        writer.writerow(["Сводная статистика"])
+        groups_with_regression = len([g for g in groups if g.get('regression_model') and g.get('r_squared') is not None])
+        writer.writerow(["Групп с регрессией", groups_with_regression])
+        writer.writerow(["Всего групп", len(groups)])
+
+        valid_r_squared = [g.get('r_squared', 0) for g in groups if g.get('r_squared') is not None]
+        if valid_r_squared:
+            avg_r_squared = sum(valid_r_squared) / len(valid_r_squared)
+            writer.writerow(["Средний R²", f"{avg_r_squared:.4f}"])
         else:
-            row = [
-                group.get('group_id', ''),
-                "нет данных",
-                "нет данных",
-                "нет данных",
-                "нет данных"
-            ]
-        writer.writerow(row)
+            writer.writerow(["Средний R²", "нет данных"])
 
-    writer.writerow([])
-
-    # Сводная статистика
-    writer.writerow(["Сводная статистика"])
-    groups_with_regression = len([g for g in groups if g.get('regression_model') and g.get('r_squared') is not None])
-    writer.writerow(["Групп с регрессией", groups_with_regression])
-    writer.writerow(["Всего групп", len(groups)])
-
-    valid_r_squared = [g.get('r_squared', 0) for g in groups if g.get('r_squared') is not None]
-    if valid_r_squared:
-        avg_r_squared = sum(valid_r_squared) / len(valid_r_squared)
-        writer.writerow(["Средний R²", f"{avg_r_squared:.4f}"])
-    else:
-        writer.writerow(["Средний R²", "нет данных"])
-
-    writer.writerow([])
+        writer.writerow([])
 
     if not parameter_data.empty:
         writer.writerow(["Исходные данные параметров"])

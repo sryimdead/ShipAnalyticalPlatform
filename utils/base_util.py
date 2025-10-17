@@ -1,3 +1,4 @@
+import base64
 import logging
 from typing import (
     Any,
@@ -10,6 +11,8 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
+import pickle
+import lzma
 
 def prepare_historical_data(api_response: Dict[str, Any], params_dict: Dict) -> Optional[pd.DataFrame]:
     """Подготовка данных из API ответа в DataFrame"""
@@ -244,3 +247,25 @@ def create_scatter_plot(data: pd.DataFrame) -> Dict[str, go.Figure]:
     )
 
     return fig
+
+
+
+def compress_data_binary(df):
+    """Сжимает DataFrame в бинарном формате"""
+    # Сериализуем в bytes
+    pickled = pickle.dumps(df)
+
+    # Сжимаем
+    compressed = lzma.compress(pickled)
+
+    # Кодируем в base64
+    compressed_b64 = base64.b64encode(compressed).decode('ascii')
+
+    return compressed_b64
+
+
+def decompress_data_binary(compressed_b64):
+    """Восстанавливает DataFrame из бинарного формата"""
+    compressed = base64.b64decode(compressed_b64.encode('ascii'))
+    pickled = lzma.decompress(compressed)
+    return pickle.loads(pickled)
