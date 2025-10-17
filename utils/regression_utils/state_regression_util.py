@@ -238,6 +238,7 @@ def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
     }
 
     for i, group in enumerate(groups):
+        logging.info(f'обработка группы {i}')
         df = group['df']
         if len(df) == 0:
             continue
@@ -379,7 +380,7 @@ def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
             'state_name': regression_results.get('state_name'),
             'total_groups': regression_results.get('total_groups')
         }, ensure_ascii=False)
-
+    logging.info('конец обработки групп')
     return fig, regression_results_json
 
 
