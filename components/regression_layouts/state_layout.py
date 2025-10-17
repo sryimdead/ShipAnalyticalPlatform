@@ -88,6 +88,7 @@ def create_state_regression_page():
             dcc.Store(id='states-store', storage_type='memory'),
             dcc.Store(id='state-choice', storage_type='memory'),
             dcc.Store(id='regression-results-store', storage_type='memory'),
+            dcc.Store(id='parameter-data-store', storage_type='memory'),
             dcc.Download(id="download-regression-csv")
 
         ])

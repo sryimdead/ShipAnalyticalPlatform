@@ -1,7 +1,9 @@
+import json
 import logging
 import csv
 import io
 from datetime import datetime
+from typing import Dict
 
 from dash import html, dcc
 import plotly.graph_objects as go
@@ -73,15 +75,16 @@ def calc_regression_with_states(
         if dframe is None:
             return dbc.Alert("Данные отсутствуют", color="warning")
 
-        # dframe = filter_data(historical_df)
-        # logging.info(f'Данные отфильтрованы, количество: {len(dframe['timestamp'])}')
-
         for key in params_dict.keys():
             if np.any(dframe[f'{params_dict.get(key)}']):
                 params_data = True
 
+
+        parameter_data_json = dframe.to_json(orient='records', date_format='iso')
+
         if params_data:
-            return create_state_regression_plots(dframe, states_data, state_info)
+            plots, stats = create_state_regression_plots(dframe, states_data, state_info)
+            return [plots, stats, parameter_data_json]
 
         else:
             logging.critical("После подготовки данные отсутствуют")
@@ -198,6 +201,26 @@ def create_state_regression_plots(dframe, states_data, state_info):
     ]), regression_results
 
 
+def convert_to_serializable(obj):
+    """Рекурсивно преобразует numpy типы в JSON-сериализуемые Python типы"""
+    if isinstance(obj, dict):
+        return {key: convert_to_serializable(value) for key, value in obj.items()}
+    elif isinstance(obj, list):
+        return [convert_to_serializable(item) for item in obj]
+    elif isinstance(obj, (np.integer, np.int32, np.int64)):
+        return int(obj)
+    elif isinstance(obj, (np.floating, np.float32, np.float64)):
+        return float(obj) if not np.isnan(obj) else None
+    elif isinstance(obj, np.bool_):
+        return bool(obj)
+    elif isinstance(obj, np.ndarray):
+        return obj.tolist()
+    elif pd.isna(obj):
+        return None
+    else:
+        return obj
+
+
 def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
     """Оптимизированное создание графика регрессии с сохранением результатов"""
     groups = split_df_by_state(dframe, state_data)
@@ -238,16 +261,18 @@ def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
             'timestamp_start': pd.to_datetime(min(ts)).strftime('%Y-%m-%d %H:%M:%S'),
             'timestamp_end': pd.to_datetime(max(ts)).strftime('%Y-%m-%d %H:%M:%S'),
             'data_points_count': len(df),
-            'in_state': in_state,
-            'x_mean': float(np.mean(x)) if len(x) > 0 else 0,
-            'y_mean': float(np.mean(y)) if len(y) > 0 else 0,
-            'x_std': float(np.std(x)) if len(x) > 0 else 0,
-            'y_std': float(np.std(y)) if len(y) > 0 else 0,
+            'in_state': bool(in_state),
+            'x_mean': float(np.mean(x)) if len(x) > 0 else 0.0,
+            'y_mean': float(np.mean(y)) if len(y) > 0 else 0.0,
+            'x_std': float(np.std(x)) if len(x) > 0 else 0.0,
+            'y_std': float(np.std(y)) if len(y) > 0 else 0.0,
             'regression_model': None,
             'regression_equation': None,
             'r_squared': None,
             'x_range_min': None,
-            'x_range_max': None
+            'x_range_max': None,
+            'y_pred_min': None,
+            'y_pred_max': None
         }
 
         if optimals:
@@ -255,22 +280,21 @@ def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
 
             # Сохраняем информацию о регрессии
             group_info.update({
-                'regression_model': model_name,
-                'regression_equation': str(model),
-                'x_range_min': float(np.min(x_range)),
-                'x_range_max': float(np.max(x_range)),
-                'y_pred_min': float(np.min(y_pred)),
-                'y_pred_max': float(np.max(y_pred))
+                'regression_model': str(model_name),
+                'regression_equation': str(model) if model else None,
+                'x_range_min': float(np.min(x_range)) if len(x_range) > 0 else None,
+                'x_range_max': float(np.max(x_range)) if len(x_range) > 0 else None,
+                'y_pred_min': float(np.min(y_pred)) if len(y_pred) > 0 else None,
+                'y_pred_max': float(np.max(y_pred)) if len(y_pred) > 0 else None
             })
 
             # Вычисляем R² если возможно
             try:
                 if hasattr(model, 'score'):
-                    # Для моделей scikit-learn
                     x_reshaped = x.reshape(-1, 1) if len(x.shape) == 1 else x
-                    group_info['r_squared'] = float(model.score(x_reshaped, y))
+                    r_squared = model.score(x_reshaped, y)
+                    group_info['r_squared'] = float(r_squared) if not np.isnan(r_squared) else None
                 elif hasattr(model, 'rsquared'):
-                    # Для моделей statsmodels
                     group_info['r_squared'] = float(model.rsquared)
             except:
                 group_info['r_squared'] = None
@@ -293,13 +317,7 @@ def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
                 )
             )
 
-        # Добавляем выборочные данные для отображения (если точек много)
-        if len(x) > 1000:
-            display_indices = np.random.choice(len(x), 500, replace=False)
-            x_display = x[display_indices]
-            y_display = y[display_indices]
-        else:
-            x_display, y_display = x, y
+        x_display, y_display = x, y
 
         fig.add_trace(
             go.Scatter(
@@ -351,7 +369,18 @@ def create_regression_figure(dframe, x_col, y_col, state_data, state_name):
         )
     )
 
-    return fig, regression_results
+    try:
+        regression_results_json = json.dumps(regression_results, ensure_ascii=False, default=str)
+    except Exception as e:
+        logging.error(f"Ошибка сериализации regression_results: {e}")
+        regression_results_json = json.dumps({
+            'x_parameter': regression_results.get('x_parameter'),
+            'y_parameter': regression_results.get('y_parameter'),
+            'state_name': regression_results.get('state_name'),
+            'total_groups': regression_results.get('total_groups')
+        }, ensure_ascii=False)
+
+    return fig, regression_results_json
 
 
 def create_time_series_figure(dframe, states_data, par1_col, par2_col):

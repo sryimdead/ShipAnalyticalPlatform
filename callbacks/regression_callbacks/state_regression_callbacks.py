@@ -1,11 +1,13 @@
 import csv
 import io
+import json
 import logging
 from datetime import datetime
 from typing import List
 
 from dash import no_update, Output, State, Input, html, ALL, callback_context, dcc
 import dash_bootstrap_components as dbc
+import pandas as pd
 
 from components.regression_layouts.state_layout import create_state_modeset_card, create_state_range_picker
 from config import Config
@@ -344,7 +346,8 @@ def register_state_regression_callbacks(app):
 
     @app.callback(
         [Output('state-regression-results', 'children'),
-        Output('regression-results-store', 'data')],
+        Output('regression-results-store', 'data'),
+         Output('parameter-data-store', 'data')],
         Input('build-state-regression-btn', 'n_clicks'),
         [State('facts-store', 'data'),
          State('using-state', 'data'),
@@ -408,16 +411,18 @@ def register_state_regression_callbacks(app):
         Input("save-state-regression-btn", "n_clicks"),
         [State('regression-results-store', 'data'),
          State('state-regression-object-select', 'value'),
-         State('parameters-store', 'data')],
+         State('parameter-data-store', 'data')],
         prevent_initial_call=True
     )
-    def save_results_to_csv(n_clicks, regression_results, object_id, parameters_store):
-        if n_clicks is None or not regression_results:
+    def save_results_to_csv(n_clicks, regression_results_json, object_id, parameter_data_json):
+        if n_clicks is None or not regression_results_json:
             return no_update, html.Div("")
 
         try:
-            # Создаем CSV строку
-            csv_string = convert_regression_results_to_csv(regression_results, object_id)
+            regression_results = json.loads(regression_results_json)
+            parameter_data = pd.DataFrame(json.loads(parameter_data_json))
+            # Создаем CSV строку с parameter_data
+            csv_string = convert_regression_results_to_csv(regression_results, object_id, parameter_data)
 
             # Создаем имя файла
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -440,17 +445,20 @@ def register_state_regression_callbacks(app):
             return no_update, error_message
 
 
-def convert_regression_results_to_csv(regression_results, object_id):
-    """Создает структурированный CSV с несколькими таблицами"""
+def convert_regression_results_to_csv(regression_results, object_id, parameter_data):
+    """Создает структурированный CSV с обработкой None значений"""
     output = io.StringIO()
     writer = csv.writer(output)
+
+    x_name = regression_results.get('x_parameter', '')
+    y_name = regression_results.get('y_parameter', '')
 
     # Мета-информация
     writer.writerow(["Мета-информация"])
     writer.writerow(["Параметр", "Значение"])
     writer.writerow(["Объект ID", object_id])
     writer.writerow(["Параметры анализа",
-                     f"{regression_results.get('x_parameter', '')} -> {regression_results.get('y_parameter', '')}"])
+                     f"{x_name} -> {y_name}"])
     writer.writerow(["Состояние", regression_results.get('state_name', 'без состояний')])
     writer.writerow(["Дата экспорта", datetime.now().strftime('%Y-%m-%d %H:%M:%S')])
     writer.writerow(["Всего групп", regression_results.get('total_groups', 0)])
@@ -463,17 +471,31 @@ def convert_regression_results_to_csv(regression_results, object_id):
 
     groups = regression_results.get('groups', [])
     for group in groups:
-        period = f"{group.get('timestamp_start', '')[:16]} до {group.get('timestamp_end', '')[:16]}"
-        x_stats = f"{group.get('x_mean', 0):.1f} ± {group.get('x_std', 0):.1f}"
-        y_stats = f"{group.get('y_mean', 0):.1f} ± {group.get('y_std', 0):.1f}"
+        # Безопасное форматирование периода
+        start = group.get('timestamp_start', '')
+        end = group.get('timestamp_end', '')
+        period = f"{start[:16]} до {end[:16]}" if start and end else "не указан"
+
+        # Безопасное форматирование статистики
+        x_mean = group.get('x_mean', 0) or 0
+        x_std = group.get('x_std', 0) or 0
+        y_mean = group.get('y_mean', 0) or 0
+        y_std = group.get('y_std', 0) or 0
+
+        x_stats = f"{x_mean:.1f} ± {x_std:.1f}" if x_mean is not None else "нет данных"
+        y_stats = f"{y_mean:.1f} ± {y_std:.1f}" if y_mean is not None else "нет данных"
+
+        # Безопасное форматирование R²
+        r_squared = group.get('r_squared')
+        r_squared_str = f"{r_squared:.4f}" if r_squared is not None else "нет данных"
 
         row = [
             group.get('group_id', ''),
             group.get('state_type', ''),
             period,
             group.get('data_points_count', ''),
-            group.get('regression_model', 'не определена'),
-            f"{group.get('r_squared', 0):.4f}",
+            group.get('regression_model', 'не определена') or 'не определена',
+            r_squared_str,
             x_stats,
             y_stats
         ]
@@ -481,25 +503,35 @@ def convert_regression_results_to_csv(regression_results, object_id):
 
     writer.writerow([])
 
-    # Таблица с прогнозами
+    # Таблица с прогнозами (только для групп с регрессией)
     writer.writerow(["Прогнозные значения"])
     writer.writerow(["Группа", "Мин. X", "Макс. X", "Мин. Y прогноз", "Макс. Y прогноз"])
+
     for group in groups:
-        row = [
-            group.get('group_id', ''),
-            f"{group.get('x_range_min', 0):.2f}",
-            f"{group.get('x_range_max', 0):.2f}",
-            f"{group.get('y_pred_min', 0):.1f}",
-            f"{group.get('y_pred_max', 0):.1f}"
-        ]
+        # Проверяем, есть ли данные регрессии
+        if group.get('regression_model') and group.get('x_range_min') is not None:
+            row = [
+                group.get('group_id', ''),
+                f"{group.get('x_range_min', 0):.2f}",
+                f"{group.get('x_range_max', 0):.2f}",
+                f"{group.get('y_pred_min', 0):.1f}",
+                f"{group.get('y_pred_max', 0):.1f}"
+            ]
+        else:
+            row = [
+                group.get('group_id', ''),
+                "нет данных",
+                "нет данных",
+                "нет данных",
+                "нет данных"
+            ]
         writer.writerow(row)
 
     writer.writerow([])
 
     # Сводная статистика
     writer.writerow(["Сводная статистика"])
-    groups_with_regression = len(
-        [g for g in groups if g.get('regression_model') and g.get('regression_model') != 'не определена'])
+    groups_with_regression = len([g for g in groups if g.get('regression_model') and g.get('r_squared') is not None])
     writer.writerow(["Групп с регрессией", groups_with_regression])
     writer.writerow(["Всего групп", len(groups)])
 
@@ -507,5 +539,36 @@ def convert_regression_results_to_csv(regression_results, object_id):
     if valid_r_squared:
         avg_r_squared = sum(valid_r_squared) / len(valid_r_squared)
         writer.writerow(["Средний R²", f"{avg_r_squared:.4f}"])
+    else:
+        writer.writerow(["Средний R²", "нет данных"])
+
+    writer.writerow([])
+
+    if not parameter_data.empty:
+        writer.writerow(["Исходные данные параметров"])
+        writer.writerow(["Временная метка", x_name, y_name])
+
+
+        for _, row in parameter_data.iterrows():
+            csv_row = [
+                row.get('timestamp', ''),
+                safe_format_number(row.get(regression_results.get('x_parameter', ''))),
+                safe_format_number(row.get(regression_results.get('y_parameter', '')))
+            ]
+            writer.writerow(csv_row)
+
+        writer.writerow([])
+        writer.writerow([f"Всего записей исходных данных: {len(parameter_data['timestamp'])}"])
+        writer.writerow([])
 
     return output.getvalue()
+
+
+def safe_format_number(value):
+    """Безопасно форматирует числа, обрабатывая None и NaN"""
+    if value is None or pd.isna(value):
+        return ""
+    try:
+        return f"{float(value):.2f}"
+    except (ValueError, TypeError):
+        return str(value)
