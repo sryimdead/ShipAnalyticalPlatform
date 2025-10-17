@@ -125,7 +125,9 @@ def filter_data(df, timestamp_col='timestamp', threshold_ratio=0.001) -> pd.Data
             keep_mask[i] = True
             last_kept_index = i
 
-    return df[keep_mask].reset_index(drop=True)
+    filtered_df = df[keep_mask].reset_index(drop=True)
+    logging.info(f'Данные отфильтрованы, количество: {len(filtered_df["timestamp"])}')
+    return filtered_df
 
 def create_scatter_plot(data: pd.DataFrame) -> Dict[str, go.Figure]:
     """Создание scatter plot с красивым отображением временных меток"""

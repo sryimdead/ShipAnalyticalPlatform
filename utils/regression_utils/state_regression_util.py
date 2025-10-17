@@ -84,6 +84,7 @@ def calc_regression_with_states(
 
         if params_data:
             plots, stats = create_state_regression_plots(dframe, states_data, state_info)
+            logging.info("Конец расчета регрессии")
             return [plots, stats, parameter_data_json]
 
         else:
@@ -149,15 +150,15 @@ def get_unique_colors_for_groups(groups):
 
 
 def create_state_regression_plots(dframe, states_data, state_info):
-
+    logging.info('Создание графика регрессии')
     # Создаем основной график регрессии
     regression_fig, regression_results = create_regression_figure(dframe, dframe.columns[1], dframe.columns[2], states_data, state_info)
 
     filtered_df = filter_data(dframe)
-
+    logging.info('Создание графика временного ряда')
     # Создаем график параметров от времени
     time_fig = create_time_series_figure(filtered_df, states_data, dframe.columns[1], dframe.columns[2])
-
+    logging.info('Регрессия и временной ряд построены')
     # Возвращаем оба графика и кнопку в вертикальном layout
     return html.Div([
         html.H4("График регрессии по группам", style={'textAlign': 'center', 'marginBottom': '20px'}),
@@ -540,7 +541,7 @@ def split_df_by_state(dframe, states_data):
 
     # Теперь фильтруем весь DataFrame целиком
     df_filtered = filter_data(dframe.copy())
-    logging.info(f'Данные отфильтрованы, количество: {len(df_filtered["timestamp"])}')
+
 
     # Применяем ту же логику состояний к отфильтрованным данным
     timestamps_filtered = pd.to_datetime(df_filtered['timestamp'])
