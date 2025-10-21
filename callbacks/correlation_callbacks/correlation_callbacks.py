@@ -13,15 +13,8 @@ from dash import (
 )
 
 from config import Config
-from utils.base_util import prepare_historical_data
 from services.api_client import api_client
-from utils.correlation_util import (
-    create_matrix_display,
-    create_results_display,
-    create_correlation_heatmap,
-    generate_correlation_report,
-    calculate_correlation_matrix,
-)
+from utils.correlation_utils.correlation_util import  calc_correlation
 
 utc_options = [
     {'label': f'UTC {zone}','value': f'{zone * 3600}'} for zone in range(-12, 14)
@@ -44,7 +37,7 @@ def register_correlation_callbacks(app):
     )
     def load_objects_on_correlation_page(pathname, auth_data, objects_data):
         """Загрузка списка объектов при открытии страницы корреляции"""
-        if pathname == '/correlation' and auth_data and auth_data.get('session_id'):
+        if pathname == '/correlation/v0' and auth_data and auth_data.get('session_id'):
             ships = objects_data['ships']
 
             if ships:
@@ -237,83 +230,9 @@ def register_correlation_callbacks(app):
             params_dict,
             start_date,
             end_date,
-            method,
             auth_data,
             start_time,
             end_time,
-            utc_input
+            utc_input,
+            method
         )
-
-
-    def calc_correlation(
-            object_id,
-            params_dict,
-            start_date,
-            end_date,
-            method,
-            auth_data,
-            start_time,
-            end_time,
-            utc_input
-    ):
-
-        try:
-            api_client.set_session_id(auth_data['session_id'])
-            result = api_client.get(Config.PARAM_DATA_URL.format(
-                object_id=object_id,
-                params=','.join(params_dict.keys()),
-                dt_start=start_date,
-                dt_finish=end_date,
-                t_start=start_time,
-                t_finish=end_time,
-                utc=utc_input
-            ))
-
-            if not result['success']:
-                logging.critical("Ошибка при запросе данных параметров")
-                error_msg = result.get('message', 'Неизвестная ошибка API')
-                error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
-                return error, None, None
-
-            # Подготавливаем данные
-            aligned_df = prepare_historical_data(result, params_dict)
-
-
-            if not isinstance(aligned_df, pd.DataFrame):
-                logging.error("Данные после подготовки не pd.df")
-                error = dbc.Alert("Данные за указанный период отсутствуют", color="warning")
-                return error, None, None
-
-            if len(aligned_df['timestamp']) < 2:
-                logging.error("Недостаточно данных после подготовки")
-                error = dbc.Alert("Недостаточно общих данных точек после выравнивания", color="warning")
-                return error, None, None
-
-            logging.info("Вычисление корреляционной матрицы")
-
-            # Рассчитываем матрицу корреляции
-            corr_matrix = calculate_correlation_matrix(aligned_df[params_dict.values()], method)
-
-            logging.info("Построение отчета")
-
-            # Генерируем отчет
-            date_range_str = f"{start_date} - {end_date}"
-            report = generate_correlation_report(corr_matrix, method, len(aligned_df),
-                                                 date_range_str, params_dict.values())
-
-            logging.info("Отображение корреляционной матрицы")
-            heatmap_fig = create_correlation_heatmap(corr_matrix)
-
-
-            # Формируем результаты
-            logging.info("Вывод результатов")
-
-            results = create_results_display(report, object_id, params_dict.values(), aligned_df)
-            matrix = create_matrix_display(heatmap_fig)
-
-            return results, matrix, None
-
-        except Exception as e:
-            logging.error(f"Ошибка вычисления корреляции: {str(e)}")
-            error = dbc.Alert(f"Ошибка вычисления корреляции: {str(e)}", color="danger")
-            return error, None, None

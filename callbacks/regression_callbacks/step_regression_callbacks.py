@@ -12,7 +12,7 @@ from dash import (
 from config import Config
 from services.api_client import api_client
 from utils.regression_utils.step_regression_util import calc_step_regression
-from callbacks.correlation_callbacks import utc_options
+from callbacks.correlation_callbacks.correlation_callbacks import utc_options
 
 
 def register_step_regression_callbacks(app):

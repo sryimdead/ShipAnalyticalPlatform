@@ -9,10 +9,12 @@ from dash import (
     no_update,
 )
 
+from components.correlation_layouts.best_corr_layout import create_best_correlation_page
 from components.layout import create_main_content
 from components.login_form import create_login_form
 from components.objects_layout import create_objects_page
-from components.correlation_layout import create_correlation_page
+from components.correlation_layouts.correlation_layout import create_base_correlation_page
+from components.correlation_layouts.main_layout import create_correlation_page
 from components.regression_layouts.main_layout import create_regression_page
 from components.regression_layouts.state_layout import create_state_regression_page
 from components.regression_layouts.step_layout import create_step_regression_page
@@ -52,6 +54,11 @@ def register_layout_callbacks(app):
             return create_state_regression_page()
         elif pathname == '/correlation':
             return create_correlation_page()
+        elif pathname == '/correlation/v0':
+            return create_base_correlation_page()
+        elif pathname == '/correlation/v1':
+            return create_best_correlation_page()
+
         elif pathname == '/profile':
             return create_main_content()  # временно
         return html.Div([

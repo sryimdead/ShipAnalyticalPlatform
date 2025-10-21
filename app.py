@@ -10,13 +10,14 @@ from dash import (
     html,
 )
 
+from callbacks.correlation_callbacks.best_corr_callbacks import register_best_corr_callbacks
 from callbacks.regression_callbacks.state_regression_callbacks import register_state_regression_callbacks
 from config import Config
 from components.login_form import create_login_form
 from callbacks.auth_callbacks import register_auth_callbacks
 from callbacks.layout_callbacks import register_layout_callbacks
 from callbacks.search_callbacks import register_search_callbacks
-from callbacks.correlation_callbacks import register_correlation_callbacks
+from callbacks.correlation_callbacks.correlation_callbacks import register_correlation_callbacks
 from callbacks.regression_callbacks.step_regression_callbacks import register_step_regression_callbacks
 from callbacks.regression_callbacks.cloud_regression_callbacks import register_cloud_regression_callbacks
 from callbacks.regression_callbacks.confidence_interval_callbacks import (
@@ -62,6 +63,7 @@ register_step_regression_callbacks(app)
 register_cloud_regression_callbacks(app)
 register_confidence_interval_callbacks(app)
 register_state_regression_callbacks(app)
+register_best_corr_callbacks(app)
 
 if __name__ == '__main__':
     with Logger():

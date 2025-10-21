@@ -19,6 +19,80 @@ from dash import (
     dash_table,
 )
 
+from config import Config
+from services.api_client import api_client
+from utils.base_util import prepare_historical_data
+
+
+def calc_correlation(
+        object_id,
+        params_dict,
+        start_date,
+        end_date,
+        auth_data,
+        start_time,
+        end_time,
+        utc_input,
+        method = 'pearson'
+):
+    try:
+        api_client.set_session_id(auth_data['session_id'])
+        result = api_client.get(Config.PARAM_DATA_URL.format(
+            object_id=object_id,
+            params=','.join(params_dict.keys()),
+            dt_start=start_date,
+            dt_finish=end_date,
+            t_start=start_time,
+            t_finish=end_time,
+            utc=utc_input
+        ))
+
+        if not result['success']:
+            logging.critical("Ошибка при запросе данных параметров")
+            error_msg = result.get('message', 'Неизвестная ошибка API')
+            error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
+            return error, None, None
+
+        # Подготавливаем данные
+        aligned_df = prepare_historical_data(result, params_dict)
+
+        if not isinstance(aligned_df, pd.DataFrame):
+            logging.error("Данные после подготовки не pd.df")
+            error = dbc.Alert("Данные за указанный период отсутствуют", color="warning")
+            return error, None, None
+
+        if len(aligned_df['timestamp']) < 2:
+            logging.error("Недостаточно данных после подготовки")
+            error = dbc.Alert("Недостаточно общих данных точек после выравнивания", color="warning")
+            return error, None, None
+
+        logging.info("Вычисление корреляционной матрицы")
+
+        # Рассчитываем матрицу корреляции
+        corr_matrix = calculate_correlation_matrix(aligned_df[params_dict.values()], method)
+
+        logging.info("Построение отчета")
+
+        # Генерируем отчет
+        date_range_str = f"{start_date} - {end_date}"
+        report = generate_correlation_report(corr_matrix, method, len(aligned_df),
+                                             date_range_str, params_dict.values())
+
+        logging.info("Отображение корреляционной матрицы")
+        heatmap_fig = create_correlation_heatmap(corr_matrix)
+
+        # Формируем результаты
+        logging.info("Вывод результатов")
+
+        results = create_results_display(report, object_id, params_dict.values(), aligned_df)
+        matrix = create_matrix_display(heatmap_fig)
+
+        return results, matrix, None
+
+    except Exception as e:
+        logging.error(f"Ошибка вычисления корреляции: {str(e)}")
+        error = dbc.Alert(f"Ошибка вычисления корреляции: {str(e)}", color="danger")
+        return error, None, None
 
 
 def create_results_display(report: Dict[str, Any], object_id: str,
@@ -212,8 +286,8 @@ def create_correlation_heatmap(corr_matrix: pd.DataFrame) -> Optional[go.Figure]
             title='Матрица корреляции',
             xaxis_title='Параметры',
             yaxis_title='Параметры',
-            width=700,
-            height=600,
+            width=1000,
+            height=1000,
             annotations=annotations
         )
 
@@ -334,8 +408,8 @@ def calculate_descriptive_statistics(data: pd.DataFrame, selected_params: List[s
     return stats
 
 
-def create_statistics_table(data: pd.DataFrame, selected_params: List[str]) -> dbc.Table:
-    """Создание таблицы с описательной статистикой"""
+def create_statistics_table(data: pd.DataFrame, selected_params: List[str]) -> html.Div:
+    """Создание таблицы с описательной статистикой и горизонтальной прокруткой"""
     stats = calculate_descriptive_statistics(data, selected_params)
 
     # Создаем заголовок таблицы
@@ -362,7 +436,18 @@ def create_statistics_table(data: pd.DataFrame, selected_params: List[str]) -> d
                 [html.Td(f"{stats.loc['max', param]:.3f}") for param in selected_params])
     ])]
 
-    return dbc.Table(header + body, bordered=True, striped=True, hover=True)
+    table = dbc.Table(header + body, bordered=True, striped=True, hover=True)
+
+    # Обертываем таблицу в div с прокруткой
+    return html.Div(
+        table,
+        style={
+            'overflowX': 'auto',
+            'maxWidth': '100%',
+            'border': '1px solid #dee2e6',
+            'borderRadius': '0.375rem'
+        }
+    )
 
 
 def create_correlation_list(correlations: List[Dict]) -> Union[html.P, html.Ul]:

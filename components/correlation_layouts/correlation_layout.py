@@ -3,11 +3,11 @@ from dash import dcc, html
 import dash_bootstrap_components as dbc
 
 
-def create_correlation_page():
+def create_base_correlation_page():
     return html.Div([
         dbc.NavbarSimple(
             brand="Корреляционный анализ",
-            brand_href="/main",
+            brand_href="/correlation",
             color="info",
             dark=True,
             children=[
@@ -64,7 +64,7 @@ def create_correlation_page():
                                             id="date-range-select",
                                             start_date_placeholder_text="Начальная дата",
                                             end_date_placeholder_text="Конечная дата",
-                                            display_format='YYYY-MM-DD',
+                                            display_format='DD-MM-YYYY',
                                             disabled=True,
                                             className="w-100"
                                         ),

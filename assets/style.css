@@ -42,3 +42,8 @@
     border-top: 26px solid transparent;
     border-right: 33px solid #0d6efd;
 }
+
+.w-100 {
+    width: 100% !important;
+    margin: 10px;
+}
