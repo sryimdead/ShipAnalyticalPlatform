@@ -33,29 +33,88 @@ def calc_correlation(
         start_time,
         end_time,
         utc_input,
-        method = 'pearson'
+        method='pearson',
+        batch_size=10
 ):
     try:
         api_client.set_session_id(auth_data['session_id'])
-        result = api_client.get(Config.PARAM_DATA_URL.format(
-            object_id=object_id,
-            params=','.join(params_dict.keys()),
-            dt_start=start_date,
-            dt_finish=end_date,
-            t_start=start_time,
-            t_finish=end_time,
-            utc=utc_input
-        ))
 
-        if not result['success']:
-            logging.critical("Ошибка при запросе данных параметров")
-            error_msg = result.get('message', 'Неизвестная ошибка API')
-            error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
-            return error, None, None
+        param_ids = list(params_dict.keys())
+        param_names = list(params_dict.values())
 
-        # Подготавливаем данные
-        aligned_df = prepare_historical_data(result, params_dict)
+        # Если параметров меньше или равно batch_size, делаем один запрос
+        if len(param_ids) <= batch_size:
+            result = api_client.get(Config.PARAM_DATA_URL.format(
+                object_id=object_id,
+                params=','.join(param_ids),
+                dt_start=start_date,
+                dt_finish=end_date,
+                t_start=start_time,
+                t_finish=end_time,
+                utc=utc_input
+            ))
 
+            if not result['success']:
+                logging.critical("Ошибка при запросе данных параметров")
+                error_msg = result.get('message', 'Неизвестная ошибка API')
+                error = dbc.Alert(f"Ошибка API: {error_msg}", color="danger")
+                return error, None, None
+
+            # Подготавливаем данные
+            aligned_df = prepare_historical_data(result, params_dict)
+
+        else:
+            # Разбиваем параметры на батчи
+            param_batches = [param_ids[i:i + batch_size] for i in range(0, len(param_ids), batch_size)]
+            logging.info(f"Разбито на {len(param_batches)} батчей по {batch_size} параметров")
+
+            all_dfs = []
+
+            # Запрашиваем данные для каждого батча
+            for i, batch in enumerate(param_batches):
+                logging.info(f"Запрос батча {i + 1}/{len(param_batches)}: {len(batch)} параметров")
+
+                batch_dict = {param_id: params_dict[param_id] for param_id in batch}
+                batch_params = ','.join(batch)
+
+                result = api_client.get(Config.PARAM_DATA_URL.format(
+                    object_id=object_id,
+                    params=batch_params,
+                    dt_start=start_date,
+                    dt_finish=end_date,
+                    t_start=start_time,
+                    t_finish=end_time,
+                    utc=utc_input
+                ))
+
+                if not result['success']:
+                    logging.warning(f"Ошибка в батче {i + 1}: {result.get('message', 'Неизвестная ошибка')}")
+                    continue
+
+                # Подготавливаем данные для батча
+                df_batch = prepare_historical_data(result, batch_dict)
+
+                if df_batch is not None and len(df_batch) > 0:
+                    all_dfs.append(df_batch)
+                    logging.info(f"Батч {i + 1}: получено {len(df_batch)} записей")
+                else:
+                    logging.warning(f"Батч {i + 1}: нет данных")
+
+            # Объединяем все DataFrame
+            if not all_dfs:
+                logging.error("Не удалось получить данные ни для одного батча")
+                error = dbc.Alert("Не удалось получить данные параметров", color="warning")
+                return error, None, None
+
+            # Объединяем по timestamp
+            aligned_df = all_dfs[0]
+            for df in all_dfs[1:]:
+                aligned_df = pd.merge(aligned_df, df, on='timestamp', how='outer')
+
+            aligned_df = aligned_df.sort_values('timestamp').reset_index(drop=True)
+            logging.info(f"Объединенный DataFrame: {len(aligned_df)} записей, {len(aligned_df.columns) - 1} параметров")
+
+        # Проверяем итоговые данные
         if not isinstance(aligned_df, pd.DataFrame):
             logging.error("Данные после подготовки не pd.df")
             error = dbc.Alert("Данные за указанный период отсутствуют", color="warning")
@@ -66,17 +125,31 @@ def calc_correlation(
             error = dbc.Alert("Недостаточно общих данных точек после выравнивания", color="warning")
             return error, None, None
 
+        # Проверяем, что все запрошенные параметры присутствуют в данных
+        available_params = [col for col in aligned_df.columns if col != 'timestamp']
+        missing_params = set(param_names) - set(available_params)
+
+        if missing_params:
+            logging.warning(f"Отсутствуют данные для параметров: {missing_params}")
+            # Используем только доступные параметры
+            available_param_names = [name for name in param_names if name in available_params]
+            if len(available_param_names) < 2:
+                error = dbc.Alert("Недостаточно параметров с данными для вычисления корреляции", color="warning")
+                return error, None, None
+        else:
+            available_param_names = param_names
+
         logging.info("Вычисление корреляционной матрицы")
 
-        # Рассчитываем матрицу корреляции
-        corr_matrix = calculate_correlation_matrix(aligned_df[params_dict.values()], method)
+        # Рассчитываем матрицу корреляции только для доступных параметров
+        corr_matrix = calculate_correlation_matrix(aligned_df[available_param_names], method)
 
         logging.info("Построение отчета")
 
         # Генерируем отчет
         date_range_str = f"{start_date} - {end_date}"
         report = generate_correlation_report(corr_matrix, method, len(aligned_df),
-                                             date_range_str, params_dict.values())
+                                             date_range_str, available_param_names)
 
         logging.info("Отображение корреляционной матрицы")
         heatmap_fig = create_correlation_heatmap(corr_matrix)
@@ -84,7 +157,7 @@ def calc_correlation(
         # Формируем результаты
         logging.info("Вывод результатов")
 
-        results = create_results_display(report, object_id, params_dict.values(), aligned_df)
+        results = create_results_display(report, object_id, available_param_names, aligned_df)
         matrix = create_matrix_display(heatmap_fig)
 
         return results, matrix, None
