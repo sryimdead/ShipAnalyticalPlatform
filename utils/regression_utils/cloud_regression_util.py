@@ -86,17 +86,43 @@ def get_regression_clouds(dframes: List[pd.DataFrame]):
         if len(clean_df) < 2:
             continue
 
-        x = clean_df[x_col].values
-        y = clean_df[y_col].values
-
-        model_name, model, x_range, y_pred = find_optimal_model(x, y)
-
         # Сохраняем временной интервал для этого набора данных
         start_time = clean_df[timestamp_col].min()
         end_time = clean_df[timestamp_col].max()
-        time_intervals.append(f"{start_time} - {end_time} ({model_name})")
 
         color = colors[i % len(colors)]
+
+        x = clean_df[x_col].values
+        y = clean_df[y_col].values
+
+        optimals = find_optimal_model(x, y)
+
+
+
+        if optimals:
+            model_name, model, x_range, y_pred = optimals
+            # Добавляем линию регрессии
+            fig.add_trace(
+                go.Scatter(
+                    x=x_range,
+                    y=y_pred,
+                    mode='lines',
+                    name=f'Регрессия {i + 1} : {model_name}',
+
+                    hovertemplate=(
+                        f'<b>Период:</b> {start_time} - {end_time}<br>'
+                    ),
+                    line=dict(
+                        color=color,
+                        width=4,
+                        dash='solid'
+                    ),
+                    showlegend=True,
+                    hoverinfo='text'
+                )
+            )
+
+            time_intervals.append(f"{start_time} - {end_time} ({model_name})")
 
         # Извлекаем RGB компоненты цвета
         r = int(color[1:3], 16)
@@ -156,26 +182,7 @@ def get_regression_clouds(dframes: List[pd.DataFrame]):
             )
         )
 
-        # Добавляем линию регрессии
-        fig.add_trace(
-            go.Scatter(
-                x=x_range,
-                y=y_pred,
-                mode='lines',
-                name=f'Регрессия {i + 1} : {model_name}',
 
-                hovertemplate=(
-                    f'<b>Период:</b> {start_time} - {end_time}<br>'
-                ),
-                line=dict(
-                    color=color,
-                    width=4,
-                    dash='solid'
-                ),
-                showlegend=True,
-                hoverinfo='text'
-            )
-        )
 
     # Настраиваем layout
     if dframes and not dframes[0] is None:

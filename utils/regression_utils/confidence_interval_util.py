@@ -74,7 +74,12 @@ def create_confidence_plot(data, confidence):
     x = clean_data[x_param].values.reshape(-1, 1)
     y = clean_data[y_param].values
 
-    best_model_name, best_model, x_plot, y_plot = find_optimal_model(x, y)
+    optimals = find_optimal_model(x, y)
+
+    if not optimals:
+        return dbc.Alert("Регрессия не найдена", color="warning")
+
+    best_model_name, best_model, x_plot, y_plot = optimals
 
     x_sorted = np.sort(x)
     y_pred = best_model.predict(x_sorted.reshape(-1, 1))
