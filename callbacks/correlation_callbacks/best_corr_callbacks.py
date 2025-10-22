@@ -79,8 +79,6 @@ def register_best_corr_callbacks(app):
 
         params_dict, all_coefs =  calc_best_corr(object_id, dt_start, dt_finish, auth_data)
 
-        # column = all_coefs.columns[0]
-
         return create_coefs_card(len(all_coefs)), params_dict, all_coefs
 
     @app.callback(
@@ -144,18 +142,24 @@ def register_best_corr_callbacks(app):
                             id="coef-threshold",
                             min=0,
                             max=1,
-                            step=0.1,
+                            step=0.01,
                             value=threshold,
                             marks={
                                 0: '0',
+                                0.1: '0.1',
                                 0.2: '0.2',
+                                0.3: '0.3',
                                 0.4: '0.4',
+                                0.5: '0.5',
                                 0.6: '0.6',
+                                0.7: '0.7',
                                 0.8: '0.8',
+                                0.9: '0.9',
                                 1: '1'
                             },
                             disabled=False,
-                            tooltip={"placement": "bottom", "always_visible": True}
+                            tooltip={"placement": "bottom", "always_visible": True},
+                            included=False,
                         ),
                         dbc.Button(
                             "Применить порог",

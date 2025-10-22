@@ -47,3 +47,20 @@
     width: 100% !important;
     margin: 10px;
 }
+
+.rc-slider-track {
+    background-color: #0d6efd !important;
+}
+
+.rc-slider-rail {
+    background-color: #e9ecef !important;
+}
+
+.rc-slider-handle {
+    border: 2px solid #0d6efd !important;
+    background-color: white !important;
+}
+
+.rc-slider-handle:active {
+    box-shadow: 0 0 0 5px rgba(13, 110, 253, 0.2) !important;
+}
