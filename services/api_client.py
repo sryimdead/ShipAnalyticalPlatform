@@ -13,7 +13,7 @@ class APIClient:
     def __init__(self):
         self.base_url = Config.BASE_URL
         self.session = requests.Session()
-        self.timeout = 10
+        self.timeout = 100
         self.session_id = None  # Храним session_id
 
     def set_session_id(self, session_id: str):
