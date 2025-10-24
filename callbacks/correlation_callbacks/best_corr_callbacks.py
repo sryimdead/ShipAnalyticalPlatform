@@ -1,10 +1,8 @@
 import logging
 from datetime import datetime
 
-import pandas as pd
 from dash import Output, Input, State, no_update, html, ALL, callback_context, dcc
 import dash_bootstrap_components as dbc
-from pygments.styles.dracula import background
 
 from components.correlation_layouts.best_corr_layout import create_coefs_card
 from utils.correlation_utils.best_corr_util import calc_best_corr
