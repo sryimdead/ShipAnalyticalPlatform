@@ -65,10 +65,20 @@ def create_best_correlation_page():
                         ])
                     ], className="mb-4"),
 
-                    dcc.Loading(
-                        id='loading-1',
-                        type='circle',
-                        children=html.Div(id="best-corr-results")
+                    html.Div(id="best-corr-results"),
+                    dbc.Progress(
+                        id="all-cors-progress",
+                        value=0,
+                        max=100,
+                        color="success",
+                        striped=True,
+                        animated=True,
+                        style={
+                            'height': '25px',
+                            'margin': '10px 0',
+                            'border-radius': '10px',
+                            'visibility': 'hidden'
+                        }
                     ),
 
                     dcc.Store(id="params-dict-store", storage_type="memory"),
@@ -91,12 +101,21 @@ def create_best_correlation_page():
                     )
                 ], md=12)
             ]),
-            dcc.Loading(
-                id='loading-1',
-                type='circle',
-                children=html.Div(id="best-corr-calculation-results")
+            dbc.Progress(
+                id="best-corr-progress",
+                value=0,
+                max=100,
+                color="success",
+                striped=True,
+                animated=True,
+                style={
+                    'height': '25px',
+                    'margin': '10px 0',
+                    'border-radius': '10px',
+                    'visibility': 'hidden'
+                }
             ),
-
+            html.Div(id="best-corr-calculation-results")
         ])
     ])
 

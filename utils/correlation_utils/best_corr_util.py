@@ -17,12 +17,14 @@ def calc_best_corr(
         t_start='00:00:00',
         t_finish='00:00:00',
         utc=10800,
-        batch_size=10
+        batch_size=10,
+        set_progress=None,
 ):
     try:
         api_client.set_session_id(auth_data["session_id"])
         logging.info(f"Запрос на параметры для {object_id}")
         params_response = api_client.get(f'{Config.PARAMS_URL.format(object_id=object_id)}')
+        set_progress(0)
 
         if params_response['success']:
             parameters = params_response['data']['result'].get('data', {})
@@ -35,9 +37,10 @@ def calc_best_corr(
             logging.info(f"Разбито на {len(param_batches)} батчей по {batch_size} параметров")
 
             all_dfs = []
-
+            progress_step = 80 / len(param_batches)
             # Запрашиваем данные для каждого батча
             for i, batch in enumerate(param_batches):
+                set_progress((i+1) * progress_step)
                 logging.info(f"Запрос батча {i + 1}/{len(param_batches)}: {len(batch)} параметров")
 
                 batch_ids = ','.join(batch)
@@ -82,7 +85,9 @@ def calc_best_corr(
             corr_matrix = df_for_corr.corr(method='pearson').round(4)
 
             # Формируем результаты корреляции
-            for param1 in params:
+            progress_step = 10 / len(params)
+            for i, param1 in enumerate(params):
+                set_progress(80 + i * progress_step)
                 coefs = {}
                 name1 = params[param1]
 
@@ -105,7 +110,9 @@ def calc_best_corr(
 
             # Формируем итоговые данные
             data = []
-            for key1 in all_coefs.keys():
+            progress_step = 10 / len(all_coefs.keys())
+            for i, key1 in enumerate(all_coefs.keys()):
+                set_progress(90 + i * progress_step)
                 for key2 in all_coefs[key1].keys():
                     cor_value = all_coefs[key1][key2]
                     if not pd.isna(cor_value):
@@ -116,6 +123,7 @@ def calc_best_corr(
                         })
 
             logging.info(f"Вычислено {len(data)} пар корреляций")
+            set_progress(100)
             return params, data
 
         else:

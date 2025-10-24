@@ -4,6 +4,7 @@ from datetime import datetime
 import pandas as pd
 from dash import Output, Input, State, no_update, html, ALL, callback_context, dcc
 import dash_bootstrap_components as dbc
+from pygments.styles.dracula import background
 
 from components.correlation_layouts.best_corr_layout import create_coefs_card
 from utils.correlation_utils.best_corr_util import calc_best_corr
@@ -63,9 +64,19 @@ def register_best_corr_callbacks(app):
         [State('best-corr-object-select', 'value'),
          State('best-corr-date-range', 'start_date'),
          State('best-corr-date-range', 'end_date'),
-         State('auth-session-store', 'data')]
+         State('auth-session-store', 'data')],
+        background=True,
+        running=[
+            (
+                Output('all-cors-progress', 'style'),
+                {'visibility': 'visible'},
+                {'visibility': 'hidden'}
+            )
+        ],
+        progress=Output('all-cors-progress', 'value'),
+        progress_default=0
     )
-    def calc_best_corr_handler(n_clicks, object_id, start_date, end_date, auth_data):
+    def calc_best_corr_handler(set_progress, n_clicks, object_id, start_date, end_date, auth_data):
         if not all([
             n_clicks,
             object_id,
@@ -77,7 +88,7 @@ def register_best_corr_callbacks(app):
         dt_start = datetime.strptime(start_date, "%Y-%m-%d")
         dt_finish = datetime.strptime(end_date, "%Y-%m-%d")
 
-        params_dict, all_coefs =  calc_best_corr(object_id, dt_start, dt_finish, auth_data)
+        params_dict, all_coefs =  calc_best_corr(object_id, dt_start, dt_finish, auth_data, set_progress=set_progress)
 
         return create_coefs_card(len(all_coefs)), params_dict, all_coefs
 

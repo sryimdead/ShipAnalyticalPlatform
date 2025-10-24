@@ -83,8 +83,7 @@ def register_confidence_interval_callbacks(app):
         [Output('confidence-params-error-message', 'children'),
          Output('confidence-date-select', 'disabled'),
          Output('confidence-slider', 'disabled'),
-         Output('build-confidence-btn', 'disabled'),
-         Output("confidence-interval-params-select", 'disabled', allow_duplicate=True)],
+         Output('build-confidence-btn', 'disabled')],
         Input("confidence-interval-params-select", 'value'),
         prevent_initial_call=True
     )
@@ -94,13 +93,13 @@ def register_confidence_interval_callbacks(app):
                 "⚠️ Выберите ровно 2 параметра",
                 style={'fontWeight': 'bold'}
             )
-            return error_message, True, True, True, False
+            return error_message, True, True, True
 
         success_message = html.Span(
             f"✅ Выбрано 2 параметра",
             style={'color': 'green', 'fontWeight': 'bold'}
         )
-        return success_message, False, False, False, True
+        return success_message, False, False, False
 
     @app.callback(
         Output("confidence-interval-results", 'children'),
