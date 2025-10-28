@@ -6,13 +6,13 @@ def create_regression_page():
     return html.Div([
         dbc.NavbarSimple(
             brand="Анализ регрессии",
-            brand_href="/main",
+            brand_href="/sap/main",
             color="success",
             dark=True,
             children=[
-                dbc.NavItem(dbc.NavLink("Главная", href="/main")),
-                dbc.NavItem(dbc.NavLink("Объекты", href="/objects")),
-                dbc.NavItem(dbc.NavLink("Корреляция", href="/correlation"))
+                dbc.NavItem(dbc.NavLink("Главная", href="/sap/main")),
+                dbc.NavItem(dbc.NavLink("Объекты", href="/sap/objects")),
+                dbc.NavItem(dbc.NavLink("Корреляция", href="/sap/correlation"))
             ]
         ),
         dbc.Container([
@@ -24,11 +24,11 @@ def create_regression_page():
                     dbc.Card([
                         dbc.CardBody([
                             dbc.ButtonGroup([
-                                dbc.Button("Регрессия по состояниям", href="/regression/v3", color="primary",
+                                dbc.Button("Регрессия по состояниям", href="/sap/regression/v3", color="primary",
                                            className="me-2"),
-                                dbc.Button("Пошаговая регрессия", href="/regression/v0", color="primary", className="me-2"),
-                                dbc.Button("Облачная регрессия", href="/regression/v1", color="primary", className="me-2"),
-                                dbc.Button("Доверительный интервал", href="/regression/v2", color="primary", className="me-2"),
+                                dbc.Button("Пошаговая регрессия", href="/sap/regression/v0", color="primary", className="me-2"),
+                                dbc.Button("Облачная регрессия", href="/sap/regression/v1", color="primary", className="me-2"),
+                                dbc.Button("Доверительный интервал", href="/sap/regression/v2", color="primary", className="me-2"),
                             ], vertical=True, className="w-100")
                         ])
                     ])

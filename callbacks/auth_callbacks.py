@@ -62,7 +62,7 @@ def register_auth_callbacks(app):
                     duration=3000
                 )
 
-                return alert, {'session_id': session_id}, '', '', False, '/main'
+                return alert, {'session_id': session_id}, '', '', False, '/sap/main'
 
             else:
                 alert = dbc.Alert(

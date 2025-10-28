@@ -7,13 +7,13 @@ def create_base_correlation_page():
     return html.Div([
         dbc.NavbarSimple(
             brand="Корреляционный анализ",
-            brand_href="/correlation",
+            brand_href="/sap/correlation",
             color="info",
             dark=True,
             children=[
-                dbc.NavItem(dbc.NavLink("Главная", href="/main")),
-                dbc.NavItem(dbc.NavLink("Объекты", href="/objects")),
-                dbc.NavItem(dbc.NavLink("Регрессия", href="/regression"))
+                dbc.NavItem(dbc.NavLink("Главная", href="/sap/main")),
+                dbc.NavItem(dbc.NavLink("Объекты", href="/sap/objects")),
+                dbc.NavItem(dbc.NavLink("Регрессия", href="/sap/regression"))
             ]
         ),
         dbc.Container([

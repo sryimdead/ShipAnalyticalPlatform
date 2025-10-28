@@ -6,13 +6,13 @@ def create_confidence_interval_page():
     return html.Div([
         dbc.NavbarSimple(
             brand="Доверительный интервал для регрессии",
-            brand_href="/regression",
+            brand_href="/sap/regression",
             color="info",
             dark=True,
             children=[
-                dbc.NavItem(dbc.NavLink("Главная", href="/main")),
-                dbc.NavItem(dbc.NavLink("Объекты", href="/objects")),
-                dbc.NavItem(dbc.NavLink("Корреляция", href="/correlation"))
+                dbc.NavItem(dbc.NavLink("Главная", href="/sap/main")),
+                dbc.NavItem(dbc.NavLink("Объекты", href="/sap/objects")),
+                dbc.NavItem(dbc.NavLink("Корреляция", href="/sap/correlation"))
             ]
         ),
         dbc.Container([

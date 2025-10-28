@@ -7,14 +7,14 @@ def create_main_content():
     return html.Div([
         dbc.Navbar(
             dbc.Container([
-                html.A("DOTS - SAP (Ship Analytical Platform)", className="navbar-brand", href="/main"),
+                html.A("DOTS - SAP (Ship Analytical Platform)", className="navbar-brand", href="/sap/main"),
                 dbc.NavbarToggler(id="navbar-toggler"),
                 dbc.Collapse(
                     dbc.Nav([
-                        dbc.NavItem(dbc.NavLink("Главная", href="/main")),
-                        dbc.NavItem(dbc.NavLink("Объекты", href="/objects")),
-                        dbc.NavItem(dbc.NavLink("Регрессия", href="/regression")),
-                        dbc.NavItem(dbc.NavLink("Корреляция", href="/correlation")),
+                        dbc.NavItem(dbc.NavLink("Главная", href="/sap/main")),
+                        dbc.NavItem(dbc.NavLink("Объекты", href="/sap/objects")),
+                        dbc.NavItem(dbc.NavLink("Регрессия", href="/sap/regression")),
+                        dbc.NavItem(dbc.NavLink("Корреляция", href="/sap/correlation")),
                         dbc.NavItem(
                             dbc.Button(
                                 "Выйти",
@@ -42,9 +42,9 @@ def create_main_content():
                         dbc.CardHeader("Быстрый доступ", className="text-center h5"),
                         dbc.CardBody([
                             dbc.ButtonGroup([
-                                dbc.Button("Список объектов", href="/objects", color="primary", className="me-2"),
-                                dbc.Button("Регрессия", href="/regression", color="success", className="me-2"),
-                                dbc.Button("Корреляция", href="/correlation", color="info")
+                                dbc.Button("Список объектов", href="/sap/objects", color="primary", className="me-2"),
+                                dbc.Button("Регрессия", href="/sap/regression", color="success", className="me-2"),
+                                dbc.Button("Корреляция", href="/sap/correlation", color="info")
                             ], vertical=True, className="w-100")
                         ])
                     ])

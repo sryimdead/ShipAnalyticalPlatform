@@ -18,7 +18,7 @@ def register_best_corr_callbacks(app):
          State('global-objects-store', 'data')]
     )
     def load_objects_on_page(pathname, auth_data, objects_data):
-        if pathname == '/correlation/v1' and auth_data and auth_data.get('session_id'):
+        if pathname == '/sap/correlation/v1' and auth_data and auth_data.get('session_id'):
             ships = objects_data['ships']
             logging.info(f"Число судов: {len(ships)}")
             if ships:

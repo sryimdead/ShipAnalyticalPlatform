@@ -37,7 +37,7 @@ def register_correlation_callbacks(app):
     )
     def load_objects_on_correlation_page(pathname, auth_data, objects_data):
         """Загрузка списка объектов при открытии страницы корреляции"""
-        if pathname == '/correlation/v0' and auth_data and auth_data.get('session_id'):
+        if pathname == '/sap/correlation/v0' and auth_data and auth_data.get('session_id'):
             ships = objects_data['ships']
 
             if ships:

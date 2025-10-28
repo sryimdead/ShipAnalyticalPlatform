@@ -6,13 +6,13 @@ def create_objects_page():
     return html.Div([
         dbc.NavbarSimple(
             brand="Список объектов",
-            brand_href="/main",
+            brand_href="/sap/main",
             color="primary",
             dark=True,
             children=[
-                dbc.NavItem(dbc.NavLink("Главная", href="/main")),
-                dbc.NavItem(dbc.NavLink("Регрессия", href="/regression")),
-                dbc.NavItem(dbc.NavLink("Корреляция", href="/correlation"))
+                dbc.NavItem(dbc.NavLink("Главная", href="/sap/main")),
+                dbc.NavItem(dbc.NavLink("Регрессия", href="/sap/regression")),
+                dbc.NavItem(dbc.NavLink("Корреляция", href="/sap/correlation"))
             ]
         ),
         dbc.Container([

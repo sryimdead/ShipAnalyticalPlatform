@@ -41,7 +41,7 @@ def register_search_callbacks(app):
             logging.info("Нет объектов при открытии страницы, поиск")
             objects_data = load_objects_data(auth_data)
 
-        if pathname == '/objects':
+        if pathname == '/sap/objects':
             logging.info(f"Построение таблицы, сессия: {auth_data.get('session_id')}, количество найденных объектов: {len(objects_data)}")
             table = create_objects_table(objects_data)
             return table, ""

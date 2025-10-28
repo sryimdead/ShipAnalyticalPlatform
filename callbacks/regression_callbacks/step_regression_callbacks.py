@@ -25,7 +25,7 @@ def register_step_regression_callbacks(app):
     )
     def load_objects_on_step_regression_page(pathname, auth_data, objects_data):
         """Загрузка списка объектов при открытии страницы пошаговой регрессии"""
-        if pathname == '/regression/v0' and auth_data and auth_data.get('session_id'):
+        if pathname == '/sap/regression/v0' and auth_data and auth_data.get('session_id'):
             ships = objects_data['ships']
             logging.info(f"Число судов: {len(ships)}")
             if ships:

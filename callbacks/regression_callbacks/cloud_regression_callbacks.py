@@ -26,7 +26,7 @@ def register_cloud_regression_callbacks(app):
         State('global-objects-store', 'data'),
     )
     def load_objects_on_cloud_regression_page(pathname, auth_data, objects_store):
-        if pathname == '/regression/v1' and auth_data and auth_data.get('session_id'):
+        if pathname == '/sap/regression/v1' and auth_data and auth_data.get('session_id'):
             ships = objects_store['ships']
             logging.info(f"Число судов: {len(ships)}")
             if ships:

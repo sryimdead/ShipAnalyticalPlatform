@@ -38,33 +38,33 @@ def register_layout_callbacks(app):
         if not auth_data or not auth_data.get('session_id'):
             return create_login_form()
 
-        if pathname in ('/main', '/'):
+        if pathname in ('/sap/main', '/sap/'):
             return create_main_content()
-        elif pathname == '/objects':
+        elif pathname == '/sap/objects':
             return create_objects_page()
-        elif pathname == '/regression':
+        elif pathname == '/sap/regression':
             return create_regression_page()
-        elif pathname == '/regression/v0':
+        elif pathname == '/sap/regression/v0':
             return create_step_regression_page()
-        elif pathname == '/regression/v1':
+        elif pathname == '/sap/regression/v1':
             return create_cloud_regression_page()
-        elif pathname == '/regression/v2':
+        elif pathname == '/sap/regression/v2':
             return create_confidence_interval_page()
-        elif pathname == '/regression/v3':
+        elif pathname == '/sap/regression/v3':
             return create_state_regression_page()
-        elif pathname == '/correlation':
+        elif pathname == '/sap/correlation':
             return create_correlation_page()
-        elif pathname == '/correlation/v0':
+        elif pathname == '/sap/correlation/v0':
             return create_base_correlation_page()
-        elif pathname == '/correlation/v1':
+        elif pathname == '/sap/correlation/v1':
             return create_best_correlation_page()
 
-        elif pathname == '/profile':
+        elif pathname == '/sap/profile':
             return create_main_content()  # временно
         return html.Div([
             html.H1("404 - Страница не найдена"),
             html.P(f"Путь {pathname} не существует"),
-            dbc.Button("На главную", href="/main", color="primary")
+            dbc.Button("На главную", href="/sap/main", color="primary")
         ])
 
     @app.callback(
@@ -76,5 +76,5 @@ def register_layout_callbacks(app):
     )
     def logout(n_clicks: Optional[int], auth_data: Dict[str, Any]):
         if n_clicks:
-            return {'session_id': None}, '/main'
+            return {'session_id': None}, '/sap/main'
         return auth_data, no_update

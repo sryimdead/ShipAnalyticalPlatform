@@ -91,9 +91,9 @@ pyinotify==0.9.6
 PyJWT==2.7.0
 PyOpenGL==3.1.7
 pyparsing==3.2.4
-PyQt5==5.15.10
+PyQt5==5.15.11
 PyQt5-Qt5==5.15.17
-PyQt5-sip==12.13.0
+PyQt5-sip==12.17.1
 PyQt6==6.6.1
 PyQt6-Qt6==6.9.2
 PyQt6-sip==13.6.0

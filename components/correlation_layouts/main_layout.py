@@ -6,13 +6,13 @@ def create_correlation_page():
     return html.Div([
         dbc.NavbarSimple(
             brand="Анализ корреляции",
-            brand_href="/main",
+            brand_href="/sap/main",
             color="success",
             dark=True,
             children=[
-                dbc.NavItem(dbc.NavLink("Главная", href="/main")),
-                dbc.NavItem(dbc.NavLink("Объекты", href="/objects")),
-                dbc.NavItem(dbc.NavLink("Регрессия", href="/regression"))
+                dbc.NavItem(dbc.NavLink("Главная", href="/sap/main")),
+                dbc.NavItem(dbc.NavLink("Объекты", href="/sap/objects")),
+                dbc.NavItem(dbc.NavLink("Регрессия", href="/sap/regression"))
             ]
         ),
         dbc.Container([
@@ -24,9 +24,9 @@ def create_correlation_page():
                     dbc.Card([
                         dbc.CardBody([
                             dbc.ButtonGroup([
-                                dbc.Button("Корреляция параметров", href="/correlation/v0", color="primary",
+                                dbc.Button("Корреляция параметров", href="/sap/correlation/v0", color="primary",
                                            className="me-2"),
-                                dbc.Button("Поиск параметров с наибольшей корреляцией", href="/correlation/v1", color="primary", className="me-2"),
+                                dbc.Button("Поиск параметров с наибольшей корреляцией", href="/sap/correlation/v1", color="primary", className="me-2"),
                             ], vertical=True, className="w-100")
                         ])
                     ])

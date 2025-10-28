@@ -6,7 +6,11 @@
 0. Все команды выполняются из под sudo
 1. Скачать репозиторий в /opt/dots
 2. Создать виртуальное окружение dots-sap в /opt/dots/.virtualenvs
-3. Установить в виртуальное окружение зависимости из requirements.txt
+3. Установить в виртуальное окружение зависимости:
+```bash
+source /opt/dots/.virtualenvs/dots-sap/bin/activate
+pip install requirements.txt -r
+```
 4. Создать unit файл со следующим содержимым:
 ```bash
 nano /lib/systemd/system/dots-sap.service

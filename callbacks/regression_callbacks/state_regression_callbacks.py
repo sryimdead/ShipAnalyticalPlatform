@@ -25,7 +25,7 @@ def register_state_regression_callbacks(app):
          State('global-objects-store', 'data')]
     )
     def load_objects_on_state_regression_page(pathname, auth_data, objects_data):
-        if pathname == '/regression/v3' and auth_data and auth_data.get('session_id'):
+        if pathname == '/sap/regression/v3' and auth_data and auth_data.get('session_id'):
             ships = objects_data['ships']
             logging.info(f"Число судов: {len(ships)}")
             if ships:
