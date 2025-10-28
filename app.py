@@ -37,7 +37,9 @@ app = Dash(
     __name__,
     external_stylesheets=[dbc.themes.BOOTSTRAP],
     suppress_callback_exceptions=True,
-    background_callback_manager=background_callback_manager
+    background_callback_manager=background_callback_manager,
+    routes_pathname_prefix='/sap/',  # Префикс для маршрутов
+    requests_pathname_prefix='/sap/'
 )
 
 logging.basicConfig(
