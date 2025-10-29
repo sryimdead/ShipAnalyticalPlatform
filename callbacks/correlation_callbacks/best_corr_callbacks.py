@@ -214,6 +214,48 @@ def register_best_corr_callbacks(app):
             return active_page, all_coefs, btn_text, sorting
         return no_update, no_update, no_update, no_update
 
+    @app.callback(
+        [Output("corr-pagination", "active_page", allow_duplicate=True),
+         Output('all-coefs-store', 'data', allow_duplicate=True)],
+        Input('best-corr-search', 'value'),
+        [State('all-coefs-store', 'data'),
+         State('params-dict-store', 'data')],
+        prevent_initial_call=True
+    )
+    def find_coefs(search_pattern, all_coefs, params_dict):
+        if search_pattern and search_pattern.strip() != '':
+            search_lower = search_pattern.lower().strip()
+
+            def sort_priority(coef):
+                params = coef['pair'].split(':')
+                par1_key, par2_key = params[0], params[1]
+                par1_name = params_dict.get(par1_key, par1_key).lower()
+                par2_name = params_dict.get(par2_key, par2_key).lower()
+
+                exact_match = (search_lower == par1_name or
+                               search_lower == par2_name)
+
+                partial_match = (search_lower in par1_name or
+                                 search_lower in par2_name)
+
+                if exact_match:
+                    return (2, abs(coef['cor']))
+                elif partial_match:
+                    return (1, abs(coef['cor']))
+                else:
+                    return (0, abs(coef['cor']))
+
+
+            sorted_coefs = sorted(all_coefs, key=sort_priority, reverse=True)
+
+            return 1, sorted_coefs
+
+        elif search_pattern == '':
+            original_sorted = sorted(all_coefs, key=lambda x: abs(x['cor']), reverse=True)
+            return 1, original_sorted
+
+        return no_update, no_update
+
 
     @app.callback(
         Output('all-coefs-store', 'data', allow_duplicate=True),

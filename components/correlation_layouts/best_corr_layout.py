@@ -124,6 +124,7 @@ def create_coefs_card(length: int):
         dbc.Card([
             dbc.CardHeader([
                 html.Div("Выберите пары параметров"),
+                dbc.Input(id="best-corr-search", placeholder="поиск параметров"),
                 dbc.Pagination(
                     id="corr-pagination",
                     max_value=((length + 4) // 10),
