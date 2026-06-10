@@ -52,6 +52,8 @@ def create_base_correlation_page():
                                             disabled=True,
                                             multi=True,
                                             searchable=True,
+                                            className='keep-open-dropdown',
+                                            style={'position': 'relative'}
                                         ),
                                         html.Div(id="params-error-message", className="text-danger mt-2")
                                     ], md=6, className="mb-3")
